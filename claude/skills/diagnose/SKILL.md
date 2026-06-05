@@ -1,6 +1,6 @@
 ---
 name: diagnose
-description: Diagnosis loop — reproduce → minimise → hypothesise → instrument → fix → regression-test. Trigger: "diagnose"/"debug"/bug report/broken/throwing/failing/perf regression.
+description: 'Diagnosis loop — reproduce → minimise → hypothesise → instrument → fix → regression-test. Trigger: "diagnose"/"debug"/bug report/broken/throwing/failing/perf regression.'
 ---
 
 # Diagnose

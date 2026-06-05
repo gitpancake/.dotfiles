@@ -1,6 +1,6 @@
 ---
 name: grill-with-docs
-description: Stress-test plan against domain model. Sharpens terms, updates CONTEXT.md/ADRs inline. Trigger: stress-test plan.
+description: 'Stress-test plan against domain model. Sharpens terms, updates CONTEXT.md/ADRs inline. Trigger: stress-test plan.'
 ---
 
 <what-to-do>

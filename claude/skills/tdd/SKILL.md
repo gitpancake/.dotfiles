@@ -1,6 +1,6 @@
 ---
 name: tdd
-description: Red-green-refactor TDD loop. Trigger: TDD/"red-green-refactor"/"test-first"/integration tests/build feature w/ tests.
+description: 'Red-green-refactor TDD loop. Trigger: TDD/"red-green-refactor"/"test-first"/integration tests/build feature w/ tests.'
 ---
 
 # Test-Driven Development

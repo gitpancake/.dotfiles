@@ -1,6 +1,6 @@
 ---
 name: to-issues
-description: Plan/PRD/spec → tracer-bullet vertical tickets in local tree. Trigger: convert plan/create tickets/break down work.
+description: 'Plan/PRD/spec → tracer-bullet vertical tickets in local tree. Trigger: convert plan/create tickets/break down work.'
 ---
 
 # To Issues
