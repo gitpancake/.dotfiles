@@ -288,7 +288,6 @@ env-edit() {
 [[ -f "/opt/homebrew/share/google-cloud-sdk/completion.zsh.inc" ]] && source "/opt/homebrew/share/google-cloud-sdk/completion.zsh.inc"
 
 # Pi
-export PATH="/Users/henrypye/.nvm/versions/node/v24.15.0/bin:$PATH"
 alias pc="pi -c"
 alias pr="pi -r"
 alias pn="pi --no-session"
