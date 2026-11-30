@@ -278,7 +278,9 @@ env-edit() {
 [[ -f "/opt/homebrew/share/google-cloud-sdk/completion.zsh.inc" ]] && source "/opt/homebrew/share/google-cloud-sdk/completion.zsh.inc"
 
 # Pi
-export PATH="/Users/henrypye/.nvm/versions/node/v24.15.0/bin:$PATH"
+_nvm_default_bin="$HOME/.nvm/versions/node/v$(cat "$HOME/.nvm/alias/default" 2>/dev/null)/bin"
+[[ -d "$_nvm_default_bin" ]] && export PATH="$_nvm_default_bin:$PATH"
+unset _nvm_default_bin
 alias pc="pi -c"
 alias pr="pi -r"
 alias pn="pi --no-session"
