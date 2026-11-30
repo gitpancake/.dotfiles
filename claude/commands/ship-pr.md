@@ -4,7 +4,7 @@ argument-hint: [optional: PR number or URL to skip create and review-only]
 model: sonnet
 ---
 
-# /ship $ARGUMENTS
+# /ship-pr $ARGUMENTS
 
 Commit → push → PR → trigger repo-appropriate review. PR body chooses **small** or **rich**
 shape from diff size/risk. Meaningful code PRs include Changed / Preserved + tests. Work lives
@@ -165,7 +165,7 @@ header varies (`### Review — <title>`, `### Chuck review`); match on author + 
 never the header. 🔴 findings are blockers, "Advisory" items are nits** — he creates
 no GitHub Review object, no inline review comments, and never touches `reviewDecision`.
 Anything polling for his review must read `issues/<PR>/comments` (author
-`chuck-noland[bot]`), not `reviews`/`reviewDecision`/`pulls/<PR>/comments`. /ship itself
+`chuck-noland[bot]`), not `reviews`/`reviewDecision`/`pulls/<PR>/comments`. /ship-pr itself
 does not wait — but in a `wt` lane the lane then owns the feedback loop (poll → address
 all findings blockers→nits → push → `lane-done.sh`) per its kickoff prompt. For repos
 outside that set, skip review and report no convention.
@@ -185,6 +185,6 @@ Cockpit sessions only: do not auto-fix. Do not amend the PR description. Do not 
 reviewers. User decides. Single-character blocker spotted (typo, obvious null guard) →
 call out exact fix, still wait for "go" before editing.
 
-In a `wt` lane, /ship returning is NOT the end of the lane — the lane continues into the
+In a `wt` lane, /ship-pr returning is NOT the end of the lane — the lane continues into the
 review-feedback loop (wait for the review, address every finding, push, `lane-done.sh`)
 per its kickoff prompt and global CLAUDE.md §Autonomous semantics.
