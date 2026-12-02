@@ -8,27 +8,6 @@ const writeTools = new Set(["write", "edit"]);
 
 export default function (pi: ExtensionAPI) {
   pi.on("tool_call", async (event, ctx) => {
-    if (event.toolName === "bash") {
-      const command = String(
-        (event.input as { command?: unknown }).command ?? "",
-      );
-      if (isBlockedLinearCreate(command)) {
-        return {
-          block: true,
-          reason:
-            "Blocked direct linear-ticket.py create. Use local briefs under $TICKETS_DIR; /ship owns PR reference tickets.",
-        };
-      }
-      if (isBlockedPrPlaceholder(command)) {
-        return {
-          block: true,
-          reason:
-            "Blocked PR write with missing Linear ticket placeholder. Create/reuse a real AE-* ticket, link it in the PR body, and prefix the PR title with [AE-NNNN].",
-        };
-      }
-      return undefined;
-    }
-
     if (event.toolName === "read") {
       const input = event.input as {
         path?: unknown;
@@ -61,26 +40,6 @@ export default function (pi: ExtensionAPI) {
 
     return { block: true, reason: violation };
   });
-}
-
-function isBlockedLinearCreate(command: string): boolean {
-  if (command.includes("LINEAR_TICKET_CREATE_OK=1")) return false;
-
-  const invocation = /(?:^|[;&|]\s*|\n\s*)(?:[A-Za-z_][A-Za-z0-9_]*=(?:'[^']*'|"[^"]*"|\S+)\s+)*(?:(?:python|python3)\s+)?(?:~?\/?[\w.\/-]+\/)?linear-ticket\.py\s+(?:\\\s*\n\s*|[^;&|\n])*\bcreate\b/;
-  return invocation.test(command);
-}
-
-function isBlockedPrPlaceholder(command: string): boolean {
-  if (!/\bgh\s+pr\s+(create|edit)\b/.test(command)) return false;
-  if (command.includes("LINEAR_BYPASS_OK=1")) return false;
-
-  const writesPrTitle =
-    /\bgh\s+pr\s+create\b/.test(command) || /--title\b/.test(command);
-  if (writesPrTitle && !/\[AE-\d+\]/.test(command)) return true;
-
-  return /\[(ENG|AE)-?(XXXX)?\]|\b(ENG|AE)-XXXX\b|https:\/\/linear\.app\/[^\s"']+\/(ENG|AE)(?:-(?!\d)|(?![-\d]))|Linear ticket\s*\\n\\nN\/A/i.test(
-    command,
-  );
 }
 
 function absolutePath(cwd: string, pathValue: string): string | undefined {

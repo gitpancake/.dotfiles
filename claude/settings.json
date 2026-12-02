@@ -8,7 +8,7 @@
   "permissions": {
     "defaultMode": "auto"
   },
-  "model": "fable",
+  "model": "claude-opus-5[1m]",
   "hooks": {
     "Notification": [
       {
@@ -81,10 +81,6 @@
           {
             "type": "command",
             "command": "bash ~/.claude/hooks/worktree-write-guard.sh"
-          },
-          {
-            "type": "command",
-            "command": "bash ~/.claude/hooks/linear-ticket-guard.sh"
           }
         ]
       }
@@ -110,15 +106,8 @@
   },
   "enabledPlugins": {
     "context7@claude-plugins-official": true,
-    "typescript-lsp@claude-plugins-official": true
-  },
-  "extraKnownMarketplaces": {
-    "notion-plugin-marketplace": {
-      "source": {
-        "source": "github",
-        "repo": "makenotion/claude-code-notion-plugin"
-      }
-    }
+    "typescript-lsp@claude-plugins-official": true,
+    "vercel@claude-plugins-official": true
   },
   "effortLevel": "high",
   "awaySummaryEnabled": false,
@@ -128,7 +117,10 @@
   },
   "skipDangerousModePermissionPrompt": true,
   "theme": "dark",
+  "switchModelsOnFlag": true,
   "fileCheckpointingEnabled": true,
+  "inputNeededNotifEnabled": true,
+  "agentPushNotifEnabled": true,
   "skipAutoPermissionPrompt": true,
   "useAutoModeDuringPlan": false,
   "voiceEnabled": false

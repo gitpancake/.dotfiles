@@ -21,8 +21,8 @@ edit project source — this command only prepares and spawns.
 ## 1. Parse
 
 `$ARGUMENTS` = `<EPIC> <BASE> [context...]`:
-- **token 1** — `EPIC` (required). An epic folder slug, a Linear epic id, or an `_epic.md`
-  path — `wt --print-brief` resolves all three. Empty → ask, stop.
+- **token 1** — `EPIC` (required). An epic folder slug or an `_epic.md` path —
+  `wt --print-brief` resolves both. Empty → ask, stop.
 - **token 2** — `BASE` (required). Base branch to spawn off. `.` = cockpit's current branch.
 - **rest** — `CONTEXT` (optional). Free-text notes for the epic.
 

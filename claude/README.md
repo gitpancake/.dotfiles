@@ -22,7 +22,7 @@ Configuration, hooks, agents, commands, skills, and lane primitives for [Claude 
 | `skills/` | Skills — `grill-with-docs`, `to-issues`, `tdd`, `diagnose`, `handoff`. Each is a dir with `SKILL.md`. |
 | `hooks/` | Shell hooks invoked on session events (notification, tool use, stop, user-prompt-submit). |
 | `scripts/` | Remaining helper scripts — `plan-lint.sh`, `verify-clean.sh`, `prune-*.sh`. (`ticket-status-sync.py` was sunset 2026-06-16; `status:` is now hand-driven.) Lane-orchestration scripts moved to **[wt-lanes](https://github.com/gitpancake/wt-lanes)**. |
-| `bin/` | PATH-exposed leftover tools — `git-watch`, `slack-tldr`, `slack-watch`. Lane bins (`wt`, `wt-gc`) moved to **[wt-lanes](https://github.com/gitpancake/wt-lanes)**. `tix` ships from **[tix](https://github.com/gitpancake/tix)** (`pipx install tix-cli`). |
+| `bin/` | PATH-exposed leftover tools — `git-watch`, `claude-lane`. Lane bins (`wt`, `wt-gc`) moved to **[wt-lanes](https://github.com/gitpancake/wt-lanes)**. `tix` ships from **[tix](https://github.com/gitpancake/tix)** (`pipx install tix-cli`). |
 
 LaunchAgent plists (installed into `~/Library/LaunchAgents/`):
 
@@ -31,7 +31,6 @@ LaunchAgent plists (installed into `~/Library/LaunchAgents/`):
 | `local.claude-plan-prune.plist` | Daily prune of `~/.claude/plans/`. |
 | `local.claude-transcript-prune.plist` | Weekly prune of `~/.claude/projects/*/`. |
 | `local.claude-wt-gc.plist` | Periodic `wt-gc` to reap dead lanes. |
-| `local.slack-tldr.plist` | Slack TLDR daemon (only loaded when `scripts/slack-tldr.config.local` exists). |
 
 ## Parallel worktree lanes
 
@@ -47,7 +46,7 @@ What `wt` produces:
 - `.claude/agent-state` seeded to `IDLE` (visible to `tmux/agent-board.sh`)
 - new tmux window running `claude --dangerously-skip-permissions --model opus` (override with `WT_CLAUDE=…` or `WT_MODEL=…`)
 
-`wt` resolves its arg against `$TICKETS_DIR` (default `~/.claude/tickets`; zsh `chpwd` hook scopes it to `~/.claude/tickets/<project>/` inside a repo) as a filename slug, a `linear:` breadcrumb, or an epic folder name (in that order). Brief missing → lane asks you to `/scope` it first.
+`wt` resolves its arg against `$TICKETS_DIR` (default `~/.claude/tickets`; zsh `chpwd` hook scopes it to `~/.claude/tickets/<project>/` inside a repo) as a filename slug or an epic folder name (in that order). Brief missing → lane asks you to `/scope` it first.
 
 Modes:
 
@@ -75,7 +74,7 @@ tix                          → terminal ticket explorer (github.com/gitpancake
 wt <slug>                    → autonomous lane (see "Parallel worktree lanes")
 /pickup <slug> <BASE> [ctx]  → wt wrapper: sync to a base branch + fold in extra context
 /epic <epic-slug> <BASE>     → confirm an epic's ordered story list, then spawn the next child lane
-/ship                        → commit + push + PR + repo-appropriate review (Claude only for cartage-agent tix tasks)
+/ship-pr                     → commit + push + PR + /code-review on the branch diff
 /address-feedback <PR#>      → triage PR comments, spawn a lane on the PR's branch
 /resume [desc]               → resume from the most recent handoff doc
 /rebase                      → rebase onto base, auto-resolve trivial conflicts
@@ -86,7 +85,7 @@ wt <slug>                    → autonomous lane (see "Parallel worktree lanes")
 /rescope                     → refine an existing brief with new notes
 ```
 
-Lane stops only on (1) PR + required repo review triggered or explicitly skipped, or (2) genuine blocker. Tix repo review policy: Chuck reviews `cartage-agent` + `ai-employees` (tag `@chuck-noland-cartage review` on the PR); other repos skip review. Watch the agent board — red row → look. Otherwise leave it alone. At the context threshold, `/handoff` to a fresh session instead of compacting.
+Lane stops only on (1) PR opened + `/code-review` findings fixed and pushed, or (2) genuine blocker. There is no review bot — review happens in-lane via `/code-review`. Watch the agent board — red row → look. Otherwise leave it alone. At the context threshold, `/handoff` to a fresh session instead of compacting.
 
 ## Cost awareness
 

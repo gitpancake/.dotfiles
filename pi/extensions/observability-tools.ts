@@ -29,12 +29,6 @@ function loadKnownEnvFiles() {
     path.join(os.homedir(), ".pi/.env"),
     path.resolve(process.cwd(), ".env.local"),
     path.resolve(process.cwd(), ".env"),
-    path.resolve(process.cwd(), "../cartage-agent/.env.local"),
-    path.resolve(process.cwd(), "../cartage-agent/.env"),
-    path.resolve(process.cwd(), "cartage-agent/.env.local"),
-    path.resolve(process.cwd(), "cartage-agent/.env"),
-    path.join(os.homedir(), "Documents/code/cartage-agent/.env.local"),
-    path.join(os.homedir(), "Documents/code/cartage-agent/.env"),
   ].filter((candidate): candidate is string => Boolean(candidate));
 
   for (const filePath of candidates) {
@@ -122,9 +116,9 @@ function axiomHeaders(): HeadersInit {
     authorization: `Bearer ${requiredEnv("AXIOM_API_TOKEN")}`,
     "content-type": "application/json",
   };
-  const orgId =
-    optionalString(process.env.AXIOM_ORG_ID ?? process.env.AXIOM_PROJECT_ID) ??
-    "cartage-q438";
+  const orgId = optionalString(
+    process.env.AXIOM_ORG_ID ?? process.env.AXIOM_PROJECT_ID,
+  );
   if (orgId) headers["x-axiom-org-id"] = orgId;
   return headers;
 }
@@ -596,25 +590,14 @@ async function fetchLangsmithRun(
   });
 }
 
-const DEFAULT_LANGSMITH_PROJECT_NAMES = [
-  "agent-production",
-  "agents-production",
-  "employees-production",
-];
+const DEFAULT_LANGSMITH_PROJECT_NAMES = splitProjectNames(
+  process.env.LANGSMITH_PROJECT ?? process.env.LANGCHAIN_PROJECT,
+);
 
-const DEFAULT_LANGSMITH_PROJECT_BY_CODING_PROJECT: Record<string, string[]> = {
-  "cartage-agent": ["agent-production", "agents-production"],
-  agents: ["employees-production"],
-  "ai-employees": ["employees-production"],
-  "cartage-ai-employees": ["employees-production"],
-};
+const DEFAULT_LANGSMITH_PROJECT_BY_CODING_PROJECT: Record<string, string[]> =
+  {};
 
-const DEFAULT_AXIOM_DATASET_BY_CODING_PROJECT: Record<string, string> = {
-  "cartage-agent": "cartage-agent-production",
-  agents: "cartage-ai-employees",
-  "ai-employees": "cartage-ai-employees",
-  "cartage-ai-employees": "cartage-ai-employees",
-};
+const DEFAULT_AXIOM_DATASET_BY_CODING_PROJECT: Record<string, string> = {};
 
 function isUuid(value: string): boolean {
   return /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(
@@ -1722,260 +1705,14 @@ async function executeDebugObservability(
   throw new Error(`Unsupported debug_observability action: ${params.action}`);
 }
 
-type FreightDebugAction =
-  | "findShipmentRun"
-  | "langsmithFromAxiomRunId"
-  | "explainBookingEvidence";
-
-type FreightDebugParams = DebugOptions & {
-  action?: FreightDebugAction;
-  shipmentRef?: string;
-  salesOrder?: string;
-  vendor?: string;
-  runId?: string;
-  requestId?: string;
-  startTime?: string;
-  endTime?: string;
-};
-
-function rowLog(row: JsonObject): JsonObject {
-  const data = asObject(row.data);
-  if (data.message || data.runId || data.requestId || data.orgId) return data;
-  return row;
-}
-
-function rowPayload(row: JsonObject): JsonObject {
-  return asObject(rowLog(row).data);
-}
-
-function compactLineItems(payload: JsonObject): JsonValue {
-  const requestBody = asObject(payload.requestBody);
-  const lineItems = Array.isArray(requestBody.lineItems)
-    ? requestBody.lineItems
-    : Array.isArray(payload.lineItems)
-      ? payload.lineItems
-      : [];
-  return lineItems.map((item, index) => {
-    const obj = asObject(item as JsonValue);
-    return {
-      index,
-      description: obj.description ?? null,
-      freightClass: obj.freightClass ?? null,
-      nmfcItemCode: obj.nmfcItemCode ?? null,
-      nmfcSubCode: obj.nmfcSubCode ?? null,
-      totalWeight: obj.totalWeight ?? null,
-      dimensions: {
-        length: obj.length ?? null,
-        width: obj.width ?? null,
-        height: obj.height ?? null,
-      },
-      pieces: obj.pieces ?? null,
-      units: obj.units ?? null,
-    };
-  }) as JsonValue;
-}
-
-function compactFreightRow(row: JsonObject, maxChars: number): JsonObject {
-  const log = rowLog(row);
-  const payload = rowPayload(row);
-  const requestBody = asObject(payload.requestBody);
-  const responseBody = asObject(payload.responseBody);
-  return {
-    time: getFirst(row._time, log._time),
-    message: getFirst(log.message, payload.code),
-    requestId: log.requestId ?? null,
-    runId: log.runId ?? null,
-    orgId: log.orgId ?? null,
-    code: payload.code ?? null,
-    shipmentRef: getFirst(
-      payload.shipmentRefNumber,
-      payload.shipperReferenceNumber,
-      requestBody.shipmentIdentifiers,
-      responseBody.shipmentIdentifiers,
-    ),
-    vendor: getFirst(payload.vendor, payload.platform),
-    carrier: getFirst(payload.carrierName, payload.carrierScac),
-    price: payload.price ?? asObject(payload.responseBody).totalCost ?? null,
-    quoteIndex: payload.quoteIndex ?? null,
-    quoteId: getFirst(payload.quoteId, requestBody.quoteId),
-    requestLineItems:
-      Object.keys(requestBody).length > 0
-        ? compactLineItems(payload)
-        : undefined,
-    identifiers: previewValue(
-      getFirst(
-        requestBody.shipmentIdentifiers,
-        responseBody.shipmentIdentifiers,
-      ),
-      maxChars,
-    ),
-    payloadPreview: previewValue(payload, maxChars),
-  };
-}
-
-function selectedFreightRows(rows: JsonObject[]): JsonObject[] {
-  const interesting = rows.filter((row) => {
-    const text = JSON.stringify(row);
-    return /rate_booked|P1_DISPATCH|dispatchShipment|bookShipment|Starting runWilsonV3|Starting getRatesWorkflow|rate_quoted/i.test(
-      text,
-    );
-  });
-  return interesting.length > 0 ? interesting : rows;
-}
-
-async function fetchShipmentRows(
-  params: FreightDebugParams,
-  signal?: AbortSignal,
-): Promise<{ dataset: string; apl: string; rows: JsonObject[] }> {
-  const datasetName = axiomDatasetName(params.dataset);
-  const primaryValues = uniqueStrings([
-    params.shipmentRef,
-    params.salesOrder,
-    params.runId,
-    params.requestId,
-  ]);
-  const searchValues =
-    primaryValues.length > 0 ? primaryValues : uniqueStrings([params.vendor]);
-  if (searchValues.length === 0) {
-    throw new Error(
-      "freight_debug requires at least one of shipmentRef, salesOrder, vendor, runId, or requestId.",
-    );
-  }
-  const limit = Math.min(Math.max(params.limit ?? 200, 1), 500);
-  const baseWhere = containsDataClause(searchValues);
-  const vendorWhere = params.vendor
-    ? ` and tostring(['data']) contains ${aplString(params.vendor)}`
-    : "";
-  const apl = `${datasetApl(datasetName)} | where ${baseWhere}${vendorWhere} | order by _time asc | limit ${limit}`;
-  const result = await runAxiomApl(
-    apl,
-    { startTime: params.startTime, endTime: params.endTime },
-    signal,
-  );
-  return { dataset: datasetName, apl, rows: extractAxiomRows(result) };
-}
-
-function chooseBookingRunId(rows: JsonObject[]): string | undefined {
-  const booked = rows.find((row) =>
-    JSON.stringify(row).includes("rate_booked"),
-  );
-  const p1 = rows.find((row) =>
-    JSON.stringify(row).includes("P1_DISPATCH_RESPONSE"),
-  );
-  return optionalString(rowLog(booked ?? p1 ?? rows[0] ?? {}).runId);
-}
-
-async function executeFreightDebug(
-  params: FreightDebugParams,
-  signal?: AbortSignal,
-): Promise<JsonValue> {
-  const action = params.action ?? "findShipmentRun";
-  const output = outputMode(params.output);
-  const maxChars = defaultMaxChars(output, params.maxChars, 800, 1_500);
-  const maxRows = defaultMaxRows(output, params.maxRows, 20, 40);
-
-  if (action === "langsmithFromAxiomRunId") {
-    if (!params.runId) throw new Error("Pass runId to fetch LangSmith.");
-    return debugLangsmithAxiom(
-      {
-        ...params,
-        runId: params.runId,
-        output,
-        maxRows,
-        maxChars,
-      },
-      signal,
-    );
-  }
-
-  const { dataset, apl, rows } = await fetchShipmentRows(params, signal);
-  const selectedRows = selectedFreightRows(rows);
-  const runId = chooseBookingRunId(selectedRows);
-  const requestIds = uniqueStrings(
-    selectedRows.map((row) => rowLog(row).requestId),
-  );
-  const runIds = uniqueStrings(selectedRows.map((row) => rowLog(row).runId));
-  const compactRows = selectedRows
-    .slice(0, maxRows)
-    .map((row) => compactFreightRow(row, maxChars));
-
-  const langsmith = runId
-    ? await fetchLangsmithRun(runId, signal)
-        .then((run) =>
-          compactLangsmithRun(run, {
-            view: output === "verbose" ? "messages" : "summary",
-            maxChars,
-          }),
-        )
-        .catch((err) => ({
-          error: err instanceof Error ? err.message : String(err),
-        }))
-    : null;
-
-  const dispatchRequestRows = selectedRows.filter((row) =>
-    JSON.stringify(row).includes("P1_DISPATCH_REQUEST"),
-  );
-  const dispatchResponseRows = selectedRows.filter((row) =>
-    JSON.stringify(row).includes("P1_DISPATCH_RESPONSE"),
-  );
-  const requestItems = dispatchRequestRows.flatMap((row) => {
-    const items = compactLineItems(rowPayload(row));
-    return Array.isArray(items) ? items : [];
-  });
-  const nullNmfcItems = requestItems.filter(
-    (item) => isJsonObject(item) && item.nmfcItemCode == null,
-  );
-  const hasNmfcInContext = rows.some((row) =>
-    /NMFC|nmfcItemCode|nmfcNumber/i.test(JSON.stringify(row)),
-  );
-
-  const evidence: JsonObject = {
-    dataset,
-    search: {
-      shipmentRef: params.shipmentRef ?? null,
-      salesOrder: params.salesOrder ?? null,
-      vendor: params.vendor ?? null,
-      startTime: params.startTime ?? null,
-      endTime: params.endTime ?? null,
-    },
-    bestRunId: runId ?? null,
-    runIds,
-    requestIds,
-    rowsMatched: rows.length,
-    selectedRows: compactRows,
-    omittedSelectedRows: Math.max(0, selectedRows.length - compactRows.length),
-    langsmith,
-    apl,
-  };
-
-  if (action === "explainBookingEvidence") {
-    evidence.explanation = {
-      finding:
-        nullNmfcItems.length > 0
-          ? "Provider dispatch line items had null nmfcItemCode."
-          : "No null nmfcItemCode found in selected provider dispatch rows.",
-      likelyCause:
-        nullNmfcItems.length > 0 && hasNmfcInContext
-          ? "The shipment context had NMFC evidence, but the provider booking request replayed quote-token line items that lacked the base NMFC item code. Compare selected quote-token/request rows against shipment commodity rows before editing code."
-          : null,
-      requestLineItems: requestItems,
-      nullNmfcItemCount: nullNmfcItems.length,
-      dispatchRequestCount: dispatchRequestRows.length,
-      dispatchResponseCount: dispatchResponseRows.length,
-    };
-  }
-
-  return evidence;
-}
-
 function recipeText(name: string, datasetName: string): string {
   const ds = datasetApl(datasetName);
   const recipes: Record<string, string> = {
-    shipmentLifecycle: `${ds} | where tostring(['data']) contains '<SHP-REF>' or tostring(['data']) contains '<SO-NUMBER>' | project _time, data | order by _time asc | limit 100`,
-    bookingEvent: `${ds} | where tostring(['data']) contains '<SHP-REF>' | where tostring(['data']) contains 'rate_booked' or tostring(['data']) contains 'DISPATCH' or tostring(['data']) contains 'bookShipment' | project _time, data | order by _time asc | limit 100`,
+    entityLifecycle: `${ds} | where tostring(['data']) contains '<ENTITY-ID>' | project _time, data | order by _time asc | limit 100`,
+    errorsOnly: `${ds} | where tostring(['data']) contains 'error' or tostring(['data']) contains 'exception' | project _time, data | order by _time desc | limit 100`,
     providerRequestResponse: `${ds} | where tostring(['data']) contains '<REQUEST-ID>' | where tostring(['data']) contains 'REQUEST' or tostring(['data']) contains 'RESPONSE' | project _time, data | order by _time asc | limit 50`,
     correlateRun: `${ds} | where tostring(['data']) contains '<RUN-ID>' or tostring(['data']) contains '<REQUEST-ID>' | project _time, data | order by _time asc | limit 100`,
-    nmfcBooking: `${ds} | where tostring(['data']) contains '<SHP-REF>' | where tostring(['data']) contains 'nmfc' or tostring(['data']) contains 'lineItems' or tostring(['data']) contains 'DISPATCH_REQUEST' | project _time, data | order by _time asc | limit 100`,
+    slowestRequests: `${ds} | where isnotnull(['duration']) | project _time, duration, data | order by duration desc | limit 50`,
   };
   return (
     recipes[name] ??
@@ -2010,7 +1747,7 @@ export default function observabilityTools(pi: ExtensionAPI) {
       dataset: Type.Optional(
         Type.String({
           description:
-            "Dataset name. Defaults by detected coding project (cartage-agent→cartage-agent-production, ai-employees/agents→cartage-ai-employees), then AXIOM_DATASET. Used by action='datasetQuery' or inside your APL if supplied manually.",
+            "Dataset name. Defaults to an AXIOM_DATASET_MAP entry for the detected coding project, then AXIOM_DATASET. Used by action='datasetQuery' or inside your APL if supplied manually.",
         }),
       ),
       query: Type.Optional(
@@ -2081,7 +1818,7 @@ export default function observabilityTools(pi: ExtensionAPI) {
     promptSnippet: "Fetch/list LangSmith runs",
     promptGuidelines: [
       "Use langsmith for LangSmith runs/traces. Prefer output='compact' unless the user explicitly asks for verbose/raw details.",
-      "Use action='getRun' for a known run id and action='listRuns' for trace/project/time filters. By default listRuns maps the current coding project to LangSmith (cartage-agent→agent-production, ai-employees→employees-production), then falls back to known production projects. Use projectName/projectNames to override or codingProject to choose a mapped codebase explicitly.",
+      "Use action='getRun' for a known run id and action='listRuns' for trace/project/time filters. By default listRuns maps the current coding project to LangSmith via LANGSMITH_PROJECT_MAP, then falls back to LANGSMITH_PROJECT. Use projectName/projectNames to override or codingProject to choose a mapped codebase explicitly.",
       "Do not call langsmith after debug_observability unless the user asks for deeper trace inspection.",
       "Never print LangSmith API keys; this tool reads LANGSMITH_API_KEY from the environment.",
     ],
@@ -2115,7 +1852,7 @@ export default function observabilityTools(pi: ExtensionAPI) {
       codingProject: Type.Optional(
         Type.String({
           description:
-            "Coding project key to map to LangSmith projects, e.g. cartage-agent -> agent-production, ai-employees -> employees-production. Defaults to current cwd detection.",
+            "Coding project key to map to LangSmith projects via LANGSMITH_PROJECT_MAP, e.g. my-app -> my-langsmith-project. Defaults to current cwd detection.",
         }),
       ),
       runType: Type.Optional(
@@ -2360,101 +2097,23 @@ export default function observabilityTools(pi: ExtensionAPI) {
   });
 
   pi.registerTool({
-    name: "freight_debug",
-    label: "Freight Debug",
-    description:
-      "Parent workflow for freight/shipment observability. Finds booking/rate runs, fetches correlated LangSmith, and summarizes provider request evidence without giant raw logs.",
-    promptSnippet: "Find freight shipment booking/rate run and evidence",
-    promptGuidelines: [
-      "Use freight_debug before raw Axiom/LangSmith when the user asks to find a run for a shipment, sales order, carrier booking, or freight provider issue.",
-      "Use action='findShipmentRun' for run discovery, action='explainBookingEvidence' for field mismatch questions like missing NMFC, and action='langsmithFromAxiomRunId' when you already have an Axiom/LangSmith run id.",
-      "The tool strips noisy execution summaries and redacts tokens; use raw axiom only for deeper inspection after this summary.",
-    ],
-    parameters: Type.Object({
-      action: Type.Optional(
-        Type.Union(
-          [
-            Type.Literal("findShipmentRun"),
-            Type.Literal("langsmithFromAxiomRunId"),
-            Type.Literal("explainBookingEvidence"),
-          ],
-          {
-            description: "Freight debug workflow. Defaults to findShipmentRun.",
-          },
-        ),
-      ),
-      shipmentRef: Type.Optional(
-        Type.String({ description: "Shipment reference, e.g. SHP-094." }),
-      ),
-      salesOrder: Type.Optional(
-        Type.String({ description: "Sales order / PO, e.g. SO13093." }),
-      ),
-      vendor: Type.Optional(
-        Type.String({
-          description: "Provider/vendor hint, e.g. priority1 or P1.",
-        }),
-      ),
-      runId: Type.Optional(
-        Type.String({ description: "Axiom/LangSmith run id to correlate." }),
-      ),
-      requestId: Type.Optional(
-        Type.String({ description: "Request id to correlate." }),
-      ),
-      startTime: Type.Optional(
-        Type.String({ description: "Optional Axiom startTime." }),
-      ),
-      endTime: Type.Optional(
-        Type.String({ description: "Optional Axiom endTime." }),
-      ),
-      dataset: Type.Optional(
-        Type.String({
-          description:
-            "Axiom dataset. Defaults by detected coding project, then AXIOM_DATASET.",
-        }),
-      ),
-      limit: Type.Optional(
-        Type.Number({ description: "Max Axiom rows to request." }),
-      ),
-      output: Type.Optional(
-        Type.Union([Type.Literal("compact"), Type.Literal("verbose")], {
-          description: "Output shape. Defaults to compact.",
-        }),
-      ),
-      maxRows: Type.Optional(
-        Type.Number({ description: "Max selected rows returned." }),
-      ),
-      maxChars: Type.Optional(
-        Type.Number({ description: "Max chars per preview field." }),
-      ),
-    }),
-    async execute(_toolCallId, params, signal) {
-      const result = await executeFreightDebug(params, signal);
-      return {
-        content: [{ type: "text", text: JSON.stringify(result, null, 2) }],
-        details: { result },
-      };
-    },
-  });
-
-  pi.registerTool({
     name: "observability_recipe",
     label: "Observability Recipe",
     description:
       "Return saved Axiom query recipes for common production-debug workflows without spending context on failed query attempts.",
     promptSnippet: "Get saved Axiom query recipes",
     promptGuidelines: [
-      "Use observability_recipe when you need a common Axiom query shape: shipment lifecycle, booking event, provider request/response, run correlation, or NMFC booking evidence.",
-      "Prefer freight_debug for executed freight investigations; recipes are for custom follow-up queries.",
+      "Use observability_recipe when you need a common Axiom query shape: entity lifecycle, errors only, provider request/response, run correlation, or slowest requests.",
     ],
     parameters: Type.Object({
       name: Type.Optional(
         Type.Union(
           [
-            Type.Literal("shipmentLifecycle"),
-            Type.Literal("bookingEvent"),
+            Type.Literal("entityLifecycle"),
+            Type.Literal("errorsOnly"),
             Type.Literal("providerRequestResponse"),
             Type.Literal("correlateRun"),
-            Type.Literal("nmfcBooking"),
+            Type.Literal("slowestRequests"),
           ],
           { description: "Recipe name. Omit to list all recipes." },
         ),
@@ -2481,7 +2140,7 @@ export default function observabilityTools(pi: ExtensionAPI) {
       "Show whether Axiom and LangSmith environment variables are configured.",
     handler: async (_args, ctx) => {
       const lines = [
-        `Axiom: ${process.env.AXIOM_API_TOKEN ? "AXIOM_API_TOKEN set" : "missing AXIOM_API_TOKEN"}, dataset ${axiomDatasetDisplay()}, org/project ${process.env.AXIOM_ORG_ID ?? process.env.AXIOM_PROJECT_ID ?? "cartage-q438"}`,
+        `Axiom: ${process.env.AXIOM_API_TOKEN ? "AXIOM_API_TOKEN set" : "missing AXIOM_API_TOKEN"}, dataset ${axiomDatasetDisplay()}, org/project ${process.env.AXIOM_ORG_ID ?? process.env.AXIOM_PROJECT_ID ?? "unset"}`,
         `LangSmith: ${process.env.LANGSMITH_API_KEY ? "LANGSMITH_API_KEY set" : "missing LANGSMITH_API_KEY"}`,
         `Sentry: ${process.env.SENTRY_AUTH_TOKEN ? "SENTRY_AUTH_TOKEN set" : "missing SENTRY_AUTH_TOKEN"}, org ${process.env.SENTRY_ORG_SLUG ?? process.env.SENTRY_ORGANIZATION_SLUG ?? "from issue URL"}`,
         `Bases: AXIOM_API_BASE=${AXIOM_API_BASE}, LANGSMITH_ENDPOINT=${LANGSMITH_API_BASE}, SENTRY_API_BASE=${SENTRY_API_BASE}`,

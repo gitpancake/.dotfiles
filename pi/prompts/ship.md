@@ -40,28 +40,11 @@ Run `git push -u origin HEAD`.
 
 If rejected, use `git pull --rebase` only when the state is straightforward. Surface conflicts and stop rather than silently resolving.
 
-## 3. Required local ticket / Linear link
+## 3. Local brief link
 
-Every shipped PR must have a real Linear issue and link. No placeholder IDs (`ENG-`, `AE-`, `XXXX`) and no `N/A` ticket sections.
-
-If this repo uses `~/.dotfiles/scripts/linear-ticket.py` and a local brief is found for the branch:
-
-- Reuse its existing `linear:` frontmatter only when it is a real identifier like `AE-2048`.
-- If the frontmatter is empty, YAML/object-shaped metadata, or otherwise not a real identifier, create a new ticket.
-- After creating a ticket, update the local brief frontmatter to `linear: AE-NNNN`.
-
-If no linked ticket exists, create one only through the authorized command:
-
-```bash
-LINEAR_TICKET_CREATE_OK=1 ~/.dotfiles/scripts/linear-ticket.py create \
-  --team "Autonomy Eng" \
-  --title "<action-oriented title, no [AE-] prefix>" \
-  --state "In Progress" \
-  --assignee me \
-  --auto-body origin/main
-```
-
-If ticket creation fails, stop and report the failure. Do not create or update a PR without a real Linear link unless the user explicitly says to ship without Linear.
+A shipped PR points at its local brief when one exists — there is no external tracker and no
+ticket id to carry. Resolve the brief for the branch under `$PI_TICKETS_DIR`; found → name its
+path in the PR body. Not found → ship without one and say so in the report.
 
 ## 4. PR body
 
@@ -70,8 +53,6 @@ Use existing `.github/PULL_REQUEST_TEMPLATE.md` if present. Otherwise choose a b
 Use the **small PR** shape only when the branch is narrowly scoped: a few files, no new integration/provider/workflow/schema surface, and no reviewer needs blast-radius reassurance.
 
 ```md
-Linear: <url>
-
 ## Summary
 
 ### Changed
@@ -87,10 +68,6 @@ Linear: <url>
 Use the **large / platform / integration PR** shape when the diff adds or changes providers, external APIs, schemas, workflows, routing, auth, persistence, observability, generated tests, or crosses multiple subsystems.
 
 ```md
-## Linear ticket
-
-[AE-NNNN](<url>)
-
 ## Summary
 
 ### Changed
@@ -122,33 +99,19 @@ Rules:
 - List new/changed test files separately from commands when the diff is non-trivial.
 - No generated-by footer.
 - Derive from cached commit log and diff stat.
-- Include the Linear issue URL in the template's `## Linear ticket` section, or `Linear: <url>` when no template exists.
-- Never leave `[ENG-]`, `[AE-]`, `ENG-XXXX`, `AE-XXXX`, or `N/A` in the PR title/body.
+- Reference the local brief path when one exists. No tracker ids, no placeholder ticket lines.
 
-Create PR with `gh pr create`. Title <=70 chars; prefix `[AE-NNNN]` using the created/reused ticket ID.
-
-After PR creation, add the PR URL as a Linear comment using:
-
-```bash
-printf '%s\n' "PR: <pr-url>" | LINEAR_TICKET_CREATE_OK=1 ~/.dotfiles/scripts/linear-ticket.py comment --id AE-NNNN
-```
+Create PR with `gh pr create`. Title <=70 chars, action-oriented, no id prefix.
 
 ## 5. Review
 
-Chuck (Railway PR reviewer) reviews `cartage-ai/cartage-agent` and `cartage-ai/ai-employees`. For a PR in either:
+There is no review bot wired to this harness. Review the branch diff yourself with the
+`review` prompt before reporting, then follow the repo's own convention if it has one:
 
-```bash
-gh pr comment <PR> --body "@chuck-noland-cartage review"
-```
-
-Chuck's review lands as a **single issue comment from `chuck-noland[bot]`** ("### Chuck PR Review" in the body) on the PR conversation — he creates no GitHub Review object, no inline review comments, and never sets `reviewDecision`. To read his findings: `gh api repos/{owner}/{repo}/issues/<PR>/comments`, never `reviews`/`reviewDecision`/`pulls/<PR>/comments`.
-
-For other repos, trigger only the repo's current review convention. Inspect recent PR comments or repo docs before assuming a bot name.
-
-Common choices:
-
-- No bot: skip review trigger and say so.
-- Repo-specific bot: use the exact repo convention.
+- No convention: skip the review trigger and say so.
+- Repo-specific bot: inspect recent PR comments or repo docs for the exact trigger — never
+  assume a bot name. Such a bot's findings often land as a single issue comment, so read
+  `gh api repos/{owner}/{repo}/issues/<PR>/comments`, not `reviews`.
 - Human review: leave the PR ready and report the URL.
 
 Do not wait for asynchronous review results unless the user asks.

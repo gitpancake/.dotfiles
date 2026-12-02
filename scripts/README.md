@@ -7,14 +7,12 @@ User-facing helpers + terminal toys. Most are on `PATH` via `~/.dotfiles/scripts
 | Script | What it does |
 | --- | --- |
 | _(tix moved out)_ | `tix` now ships from github.com/gitpancake/tix — install with `pipx install tix-cli`. It's a pure reader; `status:` is a hand-driven field (`ticket-status-sync.py` was sunset 2026-06-16). |
-| `slack-tldr.py` | Socket-Mode daemon: subscribes to configured Slack channels, writes raw text alerts to a state file rendered by `slack-watch`. |
-| `slack-tldr-pane.sh` | Static (passive) renderer for the alert state. `watch -tcn2 ~/.dotfiles/scripts/slack-tldr-pane.sh`. |
 | `git-watch.py` | Lightweight git HEAD watcher. Writes commit feed state. Lighter cousin of `commit-watcher.py`. |
 | `commit-watcher.py` | Watches a git remote, computes palette/intensity from changed paths + LOC delta, writes shared state for reactive art renderers. |
 | `audio-watcher.py` | Audio-event watcher daemon. Configurable. |
 | `redact_chatlogs.py` | Regex secret redactor for `~/.claude/projects/` transcripts. Run before sharing. |
 | `granola-tix-review.py` | Pull today's Granola transcripts → Opus reviews them against `~/.claude/tickets/` → interactive prompt to accept/skip new tickets, edits, redundancy calls. Learns from past decisions. |
-| `linear-ticket.py` | Linear GraphQL client — replaces the Linear MCP so lanes never load its tool schemas. `create` → make an issue, print `identifier<TAB>url` (used by `/ship` §2.5 + bugfinder). `comment --id AE-NNNN` → post a comment (agents). Key from `$LINEAR_API_KEY` or `scripts/linear-ticket.config.local` (gitignored). |
+| `gdoc-fill.py` | Google Docs template filler — replaces a Docs MCP for the fixed transform. `scan <url>` → list `{{placeholders}}` (`--json` for a values skeleton), `fill <url> --values vals.json` → Drive `files.copy` + one `documents.batchUpdate` of `replaceAllText`, prints `docId<TAB>url`. Server-side match, so placeholders split across styled runs still hit. Auth: service-account key (JWT signed via openssl, no deps; share the doc with the SA address) falling back to gcloud ADC. Service accounts have no Drive storage, so `fill --in-place` on a copy you made; automated copying needs user OAuth. |
 | `watch.py` | Generic file-change watcher. |
 | `city.py` | Animated ASCII night-city skyline. |
 | `hologram.py` | Rotating 3D wireframe cube with holographic effects. |
@@ -30,45 +28,6 @@ Launched via the `art` zsh function (defined in `zsh/.zshrc`): `art <name>` runs
 2. `ln -sf ~/.dotfiles/scripts/<name>.py ~/.local/share/art/<name>.py`
 
 Skip step 2 and `art <name>` prints `Unknown art: <name>` — the script exists but the dispatcher can't see it.
-
-## Slack alerts → tmux pane
-
-Daemon subscribes to Slack channels via Socket Mode, captures each message's raw text (flattened, truncated), writes the result to a state file rendered in a tmux pane.
-
-**Setup (one-time):**
-
-1. Create a Slack app at <https://api.slack.com/apps> → *From scratch*.
-2. **Socket Mode** → enable → generate App-Level Token (`xapp-…`) with scope `connections:write`.
-3. **OAuth & Permissions** → Bot Token Scopes: `channels:history`, `groups:history`, `im:history`, `mpim:history`, `channels:read`, `users:read`, `usergroups:read`.
-4. **Event Subscriptions** → enable → subscribe bot to `message.channels` (+ `message.groups` / `message.im` if private channels / DMs).
-5. *Install to Workspace* → copy Bot Token (`xoxb-…`).
-6. `cp scripts/slack-tldr.config.example.json scripts/slack-tldr.config.local` — fill in tokens and the `channels` dict (maps channel names → IDs, split into `alerts` and `monitor` tabs).
-7. `/invite @your-bot` in each configured channel. Daemon verifies membership on startup and exits with an error if the bot is missing.
-8. Re-run `./install-mac.sh` (or `./rewire-symlinks.sh`) to load the launchd agent.
-
-**Live pane** (interactive — `q`/Ctrl-C exits, any key acks blinking alerts):
-
-```bash
-slack-watch
-```
-
-**Passive pane:**
-
-```bash
-watch -tcn2 ~/.dotfiles/scripts/slack-tldr-pane.sh
-```
-
-**Dismiss / ack:**
-
-```bash
-slack-tldr ack           # mark all current alerts seen
-slack-tldr dismiss 2     # dismiss the 2nd active alert
-slack-tldr dismiss-all   # clear everything
-```
-
-**State + logs:**
-- `~/.local/share/slack-tldr/state.json` — active alerts + dismissed ring
-- `/tmp/slack-tldr.{out,err}` — daemon stdout/stderr
 
 ## Reactive matrix (commit-driven art installation)
 

@@ -27,7 +27,7 @@ Probe `~/.claude/` for the actual layout — paths drift across Claude Code vers
 For each item: name, line count, byte count. Flag:
 
 - Slash commands > 200 lines → encyclopedia smell (principle: pointer, not encyclopedia)
-- Slash commands at **0 lines** → empty stub (Linear-era residue or unfinished). Surface as a distinct callout.
+- Slash commands at **0 lines** → empty stub (residue or unfinished). Surface as a distinct callout.
 - CLAUDE.md > 150 lines → exceeds the global lean-config target
 
 ## 2. Worktree state
@@ -250,4 +250,4 @@ Print the output path. Print a one-line summary of the top four flags (encyclope
 - No shell history found (zsh + bash both missing/unreadable) → skip §4, mark `unavailable`. Do not fail the audit.
 - Haiku clustering fails → write the deduped opener list as a raw `<details>` block under "Repeated prompt themes" for manual clustering. Do not fail the whole audit.
 
-Never edit code. Never create Linear tickets. Never modify slash commands or CLAUDE.md.
+Never edit code. Never create tickets. Never modify slash commands or CLAUDE.md.

@@ -8,10 +8,9 @@
 #   2. PATH prepend ~/.claude/lane-bin — shims wall-clock timeouts around
 #      slow build tools (currently `bun`).
 #   3. --strict-mcp-config + --mcp-config ~/.claude/mcp.lane.json — drops
-#      ALL MCP servers for lane work. Stdio ones (playwright, slack, gcloud,
-#      posthog, figma, trigger, axiom) cost ~5 node procs * 50–100MB per
-#      lane; HTTP ones (linear, sentry) showed 0 lane calls in 7d and Linear
-#      is doctrine-banned in lanes (write-only via linear-ticket.py).
+#      ALL MCP servers for lane work. Stdio ones (playwright, gcloud,
+#      posthog, figma) cost ~5 node procs * 50–100MB per lane; HTTP ones
+#      showed 0 lane calls in 7d.
 #
 # Set as $WT_CLAUDE in zshenv so `wt` picks it up.
 

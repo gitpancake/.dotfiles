@@ -284,4 +284,3 @@ unset _nvm_default_bin
 alias pc="pi -c"
 alias pr="pi -r"
 alias pn="pi --no-session"
-alias pica="cd ~/Documents/code/cartage-agent && pi -c"

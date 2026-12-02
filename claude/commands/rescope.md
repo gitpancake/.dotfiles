@@ -6,7 +6,7 @@ argument-hint: <ticket> [free-text adjustments]
 # /rescope $ARGUMENTS
 
 `$ARGUMENTS` is `<ticket> [optional adjustments]`. First whitespace-separated token = the
-ticket (a slug, a Linear id, or an epic folder name), rest = adjustment text.
+ticket (a slug or an epic folder name), rest = adjustment text.
 
 Refinement is **local**. This command edits the brief on disk — the file *is* the ticket,
 there is no upstream to reconcile with.

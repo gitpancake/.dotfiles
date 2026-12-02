@@ -1,11 +1,11 @@
 ---
-description: Retro on completed integration/feature. GH PRs + git + local ticket tree → Notion.
+description: Retro on completed integration/feature. GH PRs + git + local ticket tree → markdown retro.
 argument-hint: <integration-name or free-text scope>
 ---
 
 # /retrospective $ARGUMENTS
 
-Data-driven retrospective on a completed feature or integration. Pulls from GitHub PRs, git commits, and the local ticket tree (`$TICKETS_DIR`) to build a structured retro, then publishes to Notion under the Engineering page. Linear is **not** a read source here — it has no MCP in this setup (write-only via `scripts/linear-ticket.py`); ticket state comes from the local tree, which is the source of truth.
+Data-driven retrospective on a completed feature or integration. Pulls from GitHub PRs, git commits, and the local ticket tree (`$TICKETS_DIR`) to build a structured retro, then writes it to disk. There is no external tracker or wiki to read or publish to — ticket state comes from the local tree, which is the source of truth.
 
 If `$ARGUMENTS` is empty, infer from conversation context — what integration or feature was just discussed, shipped, or closed. State the inferred scope in one sentence and proceed to §1. If no context either, ask and stop.
 
@@ -75,7 +75,7 @@ These are scope-creep or "we got scared to split this" signals.
 
 ### 3f. Author distribution
 
-Group branches by prefix convention (e.g., `agent/`, `feature/`, `henry/`, `fix/`). Assignee data isn't available locally (no Linear read path) — derive ownership from branch prefix + commit author.
+Group branches by prefix convention (e.g., `agent/`, `feature/`, `fix/`). There is no assignee data — derive ownership from branch prefix + commit author.
 
 ## §4. Draft retro
 
@@ -131,26 +131,23 @@ Aim for 2–4 bullets per block. Only write what the data actually supports.
 
 **Abandoned PR Log**
 
-Collapsible list (Notion toggle) of all closed-not-merged PRs:
+Collapsed list of all closed-not-merged PRs:
 - PR number, title, date closed, additions+deletions
 - Reason (inferred from title / surrounding commits / replacement PR — flag as "inferred" if not explicit)
 
 ---
 
-Present the draft to the user. **Stop. Wait for feedback before publishing.**
+Present the draft to the user. **Stop. Wait for feedback before writing it.**
 
-## §5. Publish to Notion
+## §5. Write the retro
 
 After user explicitly approves (or says "ship it", "looks good", "go"):
 
-1. `mcp__notion__notion-search` for "Retrospectives" under Engineering — get the page ID.
-2. `mcp__notion__notion-create-pages` as child of the Retrospectives page:
-   - Title: `Retro: <Integration Name> — <YYYY-MM-DD>`
-   - Icon: "🔄"
-   - Body: the approved retro content, structured as Notion blocks.
-3. Report the Notion URL.
+1. Write the approved content to `~/Documents/retros/<slugified-name>-<YYYY-MM-DD>.md`
+   (create `retros/` if needed), H1 `Retro: <Integration Name> — <YYYY-MM-DD>`.
+2. Report the path.
 
-If Notion MCP is unavailable, warn once and offer to write the retro to a local markdown file at `~/Documents/retros/<name>-<date>.md` instead.
+Asked for a shareable page instead → publish it as an artifact and hand back the link.
 
 ## §6. Save to memory
 
@@ -159,7 +156,7 @@ After publishing, save a reference so future planning runs can find this:
 ```
 Retro: <Integration Name>
 Date:  <YYYY-MM-DD>
-Notion: <url>
+Path: <local path>
 Key pivots: <1-2 sentence summary>
 ```
 
@@ -168,6 +165,5 @@ Write to `~/.claude/retros/<slugified-name>.md` (create `retros/` dir if needed)
 ## Stop conditions
 
 - §1: scope ambiguous → ask, stop, wait for answers.
-- §4: after presenting draft → stop. Do not publish without explicit approval.
+- §4: after presenting draft → stop. Do not write it without explicit approval.
 - Never auto-publish. Never skip the §4 draft review.
-- If Notion MCP is missing: warn once, continue with available sources, offer fallback at §5.

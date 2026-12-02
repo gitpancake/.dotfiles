@@ -70,6 +70,3 @@ When stuck or uncertain:
 - No prop-drilling past two levels — use context or composition.
 - Don't invent GraphQL fields or hook names — grep the codebase first.
 
-## Linear progress updates (if ticket in use)
-
-- On start: post a comment that work has begun via `~/.dotfiles/scripts/linear-ticket.py comment --id <AE-NNNN> --body "..."` — only if the brief carries a `linear:` ID; otherwise skip.

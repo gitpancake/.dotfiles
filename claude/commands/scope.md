@@ -130,8 +130,8 @@ skews tix's created-sort and timestamp column). Never a bare date either, which 
 anchor to an instant and which forces a fallback to file birthtime. One `date -u` call
 covers a batch — reuse its value across every ticket written in the same pass. Set `status: open` on every
 ticket AND every epic child (the reconciler does not run on `tix` launch, so a missing
-`status:` shows as a muted non-ticket until the next `wt`/manual sweep). Leave
-`linear:` empty — it's only a breadcrumb on tickets that predate the local-only move.
+`status:` shows as a muted non-ticket until the next `wt`/manual sweep). No tracker
+field: a brief carries no external id — the file is the ticket.
 
 **For an epic:** `_epic.md` carries the `<!-- epic-stories:start -->` block — the
 authoritative ordered story list plus dependency DAG. Each story's `context:` points at its

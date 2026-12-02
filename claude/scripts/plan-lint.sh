@@ -52,6 +52,6 @@ Dispatch the \`plan-lint\` subagent (Agent tool, subagent_type: "plan-lint") wit
   PLAN_PATH=$PLAN_PATH
   VERDICT_PATH=$VERDICT_PATH
 
-Subagent reads the plan + Linear ticket, writes verdict to VERDICT_PATH.
+Subagent reads the plan + the local brief, writes verdict to VERDICT_PATH.
 After dispatch, read VERDICT_PATH. Status: PASS → continue. Status: FAIL → stop and surface gaps.
 EOF

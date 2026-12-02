@@ -1,12 +1,12 @@
 ---
-description: Commit + push + open PR + trigger repo-appropriate review. Pass PR# for review-only.
+description: Commit + push + open PR + review it with /code-review. Pass PR# for review-only.
 argument-hint: [optional: PR number or URL to skip create and review-only]
 model: sonnet
 ---
 
 # /ship-pr $ARGUMENTS
 
-Commit → push → PR → trigger repo-appropriate review. PR body chooses **small** or **rich**
+Commit → push → PR → `/code-review` on the branch diff. PR body chooses **small** or **rich**
 shape from diff size/risk. Meaningful code PRs include Changed / Preserved + tests. Work lives
 in repo + local ticket tree.
 
@@ -15,7 +15,7 @@ in repo + local ticket tree.
 Parse `$ARGUMENTS`: non-empty token → PR number/URL → `PR_TARGET=<x>`, **skip §1–§3,
 jump §4**.
 
-Run in parallel and cache outputs — §2.5 + §3 reuse, never re-run:
+Run in parallel and cache outputs — §3 reuses them, never re-run:
 - `git status --porcelain`
 - `git branch --show-current`
 - `git rev-parse --abbrev-ref --symbolic-full-name @{u}` (allow failure)
@@ -40,40 +40,6 @@ Clean + commits ahead → skip to §2.
 `git push -u origin HEAD`. Rejected → `git pull --rebase`, resolve, push again. Surface
 conflicts; don't resolve silently.
 
-## 2.5. Linear ticket (always linked)
-
-Every PR carries `[<TICKET_ID>] <desc>` so it links to a ticket with description, reasoning,
-implementation, assignee. New tickets are created on the **AOA** team (`AO - Agents`). The old
-`AE` / `Autonomy Eng` team is **retired** — creating there fails with
-`GraphQL error: Entity is retired: team`. Existing briefs still carrying `linear: AE-NNNN`
-are reconciled in place: reuse the id, never re-create it on AOA.
-
-1. **Resolve brief** from current branch. Reuse `wt --resolve` if available; else
-   `grep -rlE "^linear:" "${TICKETS_DIR:-$HOME/.claude/tickets}" --include='*.md'` matched
-   by branch slug in filename or `## Local notes`. Found → `BRIEF_FILE=<path>`.
-2. **Read `linear:` frontmatter** from `$BRIEF_FILE` (if any). Non-empty → `TICKET_ID=<that>`,
-   **skip to §3**.
-3. **No linked ticket** → create one. Script composes body itself from git — do NOT build
-   description/reasoning/implementation bullets here, do NOT pass `--description`:
-   ```
-   LINEAR_TICKET_CREATE_OK=1 ~/.dotfiles/scripts/linear-ticket.py create \
-     --team "AOA" \
-     --title "<≤80 chars, action-oriented, no id prefix — Linear adds its own ID>" \
-     --state "In Progress" \
-     --assignee me \
-     --auto-body origin/main \
-     --labels "<from brief frontmatter labels:, comma-sep — omit flag if none>"
-   ```
-   `--auto-body origin/main` triggers the script's `compose_body_from_git`: dedup subjects
-   → Description, commit `%b` paragraphs → Reasoning, `git diff --stat` grouped by top-dir
-   → Implementation. `state` = `In Progress` because work is done (PR is the deliverable).
-   stdout on success: `AOA-NNN<TAB>url`.
-4. **Capture the id** from stdout → `TICKET_ID`. Brief exists → write `linear: <TICKET_ID>`
-   back into its frontmatter so future runs reuse. Brief missing → skip writeback.
-5. **Script failure** (nonzero exit: no key, network, team not found) → reason on stderr.
-   Log one line, set `TICKET_ID=""`, continue with no-prefix title. Don't block ship. Never
-   substitute a different team on your own — report the failure and let the user decide.
-
 ## 3. PR body — choose sparse vs rich deliberately
 
 If `.github/PULL_REQUEST_TEMPLATE.md` exists, fill its sections with the shape below.
@@ -86,8 +52,6 @@ Use only when the branch touches a few files and does not add/change providers, 
 schemas, workflows, routing, auth, persistence, observability, or multi-subsystem behavior.
 
 ```
-Linear: https://linear.app/<workspace>/issue/<TICKET_ID>
-
 ## Summary
 
 ### Changed
@@ -106,10 +70,6 @@ Use when the diff adds or changes integrations, providers, external APIs, schema
 routing, auth, persistence, observability, generated tests, or crosses multiple subsystems.
 
 ```
-## Linear ticket
-
-[<TICKET_ID>](https://linear.app/<workspace>/issue/<TICKET_ID>)
-
 ## Summary
 
 ### Changed
@@ -140,8 +100,8 @@ repo convention. Derive bullets from the **cached** `LOG_LINES` + `DIFF_STAT` fr
 re-run git. Abstract, don't restate.
 
 Then `gh pr create`:
-- `--title`: `$TICKET_ID` non-empty → `[<TICKET_ID>] <desc>` (≤70 chars total).
-  Empty → action-oriented title, no ID prefix.
+- `--title`: action-oriented, ≤70 chars, no id prefix. Link the local brief path in the
+  body when one exists — there is no tracker id to carry.
 - `--body` from shape above via heredoc.
 - `--base` usually `main`; for `*/slice-N` branches infer parent from `git log`, confirm
   if ambiguous.
@@ -149,32 +109,24 @@ Then `gh pr create`:
 
 Capture URL.
 
-## 4. Trigger review
+## 4. Review
 
-Chuck (Railway PR reviewer) reviews PRs in the repos wired to his webhook + allowlist:
-`cartage-ai/cartage-agent` and `cartage-ai/ai-employees`. For a PR in either, tag Chuck:
+No review bot, no `@`-tag, nothing to poll: the review is `/code-review` in this session on
+the branch diff (`origin/main...HEAD`), or on `$PR_TARGET` when one was passed.
 
-```
-gh pr comment "$PR_NUM" --body "@chuck-noland-cartage review"
-```
+- **Cockpit run** — run `/code-review`, report its findings, then stop. Do not apply fixes
+  without a "go" (§6).
+- **`wt` lane** — run `/code-review`, fix every finding (blockers → nits) on the PR branch,
+  commit + push, then `lane-done.sh`. The lane owns this loop end-to-end; it is never
+  deferred to another lane.
 
-Chuck reacts 👀 on the comment within ~1s, then posts his review in ~2–3 min, once per PR
-(loop-guarded). **Format: a single issue comment from `chuck-noland[bot]` on the PR
-conversation — body starts `**Chuck finished …**` followed by a review section whose
-header varies (`### Review — <title>`, `### Chuck review`); match on author + that opener,
-never the header. 🔴 findings are blockers, "Advisory" items are nits** — he creates
-no GitHub Review object, no inline review comments, and never touches `reviewDecision`.
-Anything polling for his review must read `issues/<PR>/comments` (author
-`chuck-noland[bot]`), not `reviews`/`reviewDecision`/`pulls/<PR>/comments`. /ship-pr itself
-does not wait — but in a `wt` lane the lane then owns the feedback loop (poll → address
-all findings blockers→nits → push → `lane-done.sh`) per its kickoff prompt. For repos
-outside that set, skip review and report no convention.
+Human comments arriving on the PR later are a separate pass: `/address-feedback`.
 
 ## 5. Report — terse
 
 ```
 PR: <url>
-Review: <triggered via @chuck-noland-cartage review for <repo> | skipped: Chuck does not review this repo>
+Review: <N findings from /code-review | clean>
 ```
 
 Clean nothing-to-do → say so in one line.
@@ -186,5 +138,5 @@ reviewers. User decides. Single-character blocker spotted (typo, obvious null gu
 call out exact fix, still wait for "go" before editing.
 
 In a `wt` lane, /ship-pr returning is NOT the end of the lane — the lane continues into the
-review-feedback loop (wait for the review, address every finding, push, `lane-done.sh`)
-per its kickoff prompt and global CLAUDE.md §Autonomous semantics.
+review loop (`/code-review`, address every finding, push, `lane-done.sh`) per its kickoff
+prompt and global CLAUDE.md §Autonomous semantics.

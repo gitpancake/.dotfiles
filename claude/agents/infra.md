@@ -74,6 +74,3 @@ When stuck or uncertain:
 - DB schema / queries → `database`.
 - Application logic → `backend` / `frontend`.
 
-## Linear progress updates (if ticket in use)
-
-- Post the Railway service URL and deploy ID as a comment via `~/.dotfiles/scripts/linear-ticket.py comment --id <AE-NNNN> --body "..."` — only if the brief carries a `linear:` ID; otherwise skip. So they're findable later.

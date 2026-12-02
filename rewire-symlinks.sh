@@ -28,19 +28,6 @@ sed "s|DOTFILES_DIR_PLACEHOLDER|$DOTFILES_DIR|g" \
 launchctl unload "$WT_GC_PLIST" 2>/dev/null || true
 launchctl load -w "$WT_GC_PLIST"
 
-# slack-tldr daemon (only loads if config exists; placeholder substitution
-# means we always regenerate rather than symlink).
-SLACK_PLIST="$HOME/Library/LaunchAgents/local.slack-tldr.plist"
-rm -f "$SLACK_PLIST"
-sed "s|DOTFILES_DIR_PLACEHOLDER|$DOTFILES_DIR|g" \
-  "$DOTFILES_DIR/claude/local.slack-tldr.plist" > "$SLACK_PLIST"
-launchctl unload "$SLACK_PLIST" 2>/dev/null || true
-if [ -f "$DOTFILES_DIR/scripts/slack-tldr.config.local" ]; then
-  launchctl load -w "$SLACK_PLIST"
-  echo "  slack-tldr: loaded"
-else
-  echo "  slack-tldr: skipped (no scripts/slack-tldr.config.local)"
-fi
 echo "  launchd: OK"
 
 # Focus Guard — scripts live in /usr/local/bin (root-owned, not symlinked),

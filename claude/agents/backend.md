@@ -64,7 +64,3 @@ When stuck or uncertain:
 - Don't write multi-paragraph docstrings.
 - Don't invent an event name, table name, or API shape — grep the codebase first, and if still unclear, ask.
 
-## Linear progress updates (if Linear ticket in use)
-
-- On start: post a comment saying you've begun via `~/.dotfiles/scripts/linear-ticket.py comment --id <AE-NNNN> --body "..."` — only if the brief carries a `linear:` ID; otherwise skip.
-- On blocker: post the blocker as a comment via the same script (only if the brief carries a `linear:` ID). Do not silently spin.

@@ -12,8 +12,8 @@ command only prepares and spawns.
 ## 1. Parse
 
 `$ARGUMENTS` = `<TICKET> <BASE> [--fork] [context...]`:
-- **token 1** — `TICKET` (required). A ticket slug, a Linear id, or an epic folder name —
-  `wt` resolves all three. Empty → ask, stop.
+- **token 1** — `TICKET` (required). A ticket slug or an epic folder name — `wt` resolves
+  both. Empty → ask, stop.
 - **token 2** — `BASE` (required). Base branch to spawn off (or land onto — see §4).
   `.` = use the cockpit's current branch as-is.
 - **`--fork`** (optional flag, anywhere after token 2) — force fork-off mode even when BASE
@@ -22,8 +22,8 @@ command only prepares and spawns.
 
 ## 2. Locate the brief
 
-`wt --print-brief <TICKET>` → `BRIEF`. This is the one resolver `wt` itself uses (Linear id →
-slug → epic folder name) — do **not** re-implement the lookup here.
+`wt --print-brief <TICKET>` → `BRIEF`. This is the one resolver `wt` itself uses (slug →
+epic folder name) — do **not** re-implement the lookup here.
 - **Non-zero exit / no path printed** → stop. Tell the user to `/scope` it first.
 - **`basename "$BRIEF"` == `_epic.md`** → it's an epic, wrong command. Stop:
   > Resolved to epic `<TICKET>`. Use `/epic <TICKET> <BASE>` to confirm story order +
@@ -121,11 +121,11 @@ Report, then stop:
 ## Example — your case
 
 ```
-/pickup restore-slack-drop-teams-pipedream feature/settings-connections-carriers | icons in /integrations or /carriers
+/pickup fix-auth-timeout feature/settings-connections | guards belong in the route layer
 ```
 
-- BASE = `feature/settings-connections-carriers`, already checked out at
-  `.claude/worktrees/settings-connections-carriers/`.
+- BASE = `feature/settings-connections`, already checked out at
+  `.claude/worktrees/settings-connections/`.
 - Not in `main|master|develop|staging` + no `--fork` → **onto mode**.
-- Skip cockpit sync. Spawn `wt --branch feature/settings-connections-carriers restore-slack-drop-teams-pipedream`.
-- Lane reuses existing worktree. Commits land on `feature/settings-connections-carriers` → PR #3459 gets them.
+- Skip cockpit sync. Spawn `wt --branch feature/settings-connections fix-auth-timeout`.
+- Lane reuses existing worktree. Commits land on `feature/settings-connections` → its open PR gets them.
