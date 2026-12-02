@@ -1,5 +1,5 @@
 ---
-description: Pickup epic (Linear project) — confirm story order, spawn next child as single lane.
+description: Pickup epic — confirm story order, spawn next child as single lane.
 argument-hint: <EPIC> <BASE-BRANCH> [extra context...]
 ---
 
@@ -7,11 +7,12 @@ argument-hint: <EPIC> <BASE-BRANCH> [extra context...]
 
 Drives an epic as a sequence of single lanes.
 
-An **epic** is a Linear **project**: children = issues carrying per-story detail, blocking
-relations = the authoritative dependency DAG (global CLAUDE.md §Ticket Lifecycle). `/epic`
-reads the project from Linear, confirms the next story with the user, then spawns it as a
-normal `wt` single lane. Re-run `/epic` after each child's PR merges to spawn the next — the
-command is resumable; Linear issue state is the progress marker.
+An **epic** is a folder under `$TICKETS_DIR`: `_epic.md` plus `NN-<child>.md` children
+carrying per-story detail, and `_epic.md`'s `<!-- epic-stories -->` block is the
+authoritative ordered list + dependency DAG (global CLAUDE.md §Ticket Lifecycle). `/epic`
+reads that folder, confirms the next story with the user, then spawns it as a normal `wt`
+single lane. Re-run `/epic` after each child's PR merges to spawn the next — the command is
+resumable; each child's `status:` frontmatter is the progress marker.
 
 Syncs the cockpit to a base branch, folds in any extra context, spawns one lane. Do **not**
 edit project source — this command only prepares and spawns.
@@ -19,31 +20,24 @@ edit project source — this command only prepares and spawns.
 ## 1. Parse
 
 `$ARGUMENTS` = `<EPIC> <BASE> [context...]`:
-- **token 1** — `EPIC` (required). A Linear project name fragment, project URL, or any child
-  issue id (its `project` field resolves the epic). Empty → ask, stop.
+- **token 1** — `EPIC` (required). An epic folder slug, a path to an `_epic.md`, or any
+  child brief inside the folder. Empty → ask, stop.
 - **token 2** — `BASE` (required). Base branch to spawn off. `.` = cockpit's current branch.
 - **rest** — `CONTEXT` (optional). Free-text notes for the story about to spawn.
 
 ## 2. Resolve the epic
 
-Via the `linear` skill: `projects(filter: {name: {containsIgnoreCase: ...}})` (or
-`issue(id:){ project }` for a child id) → project id. Then fetch children + DAG in one query:
-
-```graphql
-query($id: String!) { project(id: $id) {
-  name url
-  issues(first: 50) { nodes {
-    identifier title sortOrder
-    state { name type }
-    relations { nodes { type relatedIssue { identifier } } }
-    inverseRelations { nodes { type issue { identifier } } }
-} } } }
+```bash
+EPIC_FILE=$(wt --print-brief "<EPIC>")
 ```
 
-- **No project matches / ambiguous** → list candidates or stop; tell the user to `/scope`
-  the epic first if it doesn't exist.
-- **Resolved to a lone issue with no project** → it's a single ticket, not an epic. Stop:
-  use `/pickup <id> <BASE>` instead.
+`_epic.md` → that's the epic. A child brief → its parent folder's `_epic.md`. A bare slug
+that resolves to a single flat brief → wrong command; redirect to `/pickup`. Nothing
+resolves → report, stop, point at `/scope`.
+
+Read `_epic.md`'s `<!-- epic-stories -->` block for the ordered story list + DAG, then read
+each child's frontmatter (`status:`, `blocked-by:`) — one `grep` over the folder, not a read
+per file.
 
 ## 3. Sync the cockpit to BASE
 
@@ -60,52 +54,46 @@ ff-merge fails (dirty tree / diverged) → stop, surface it. Never force.
 
 ## 4. Pick the next child + confirm
 
-Classify every child by Linear `state.type`:
+Classify every child by its `status:` frontmatter:
 
-- `completed` / `canceled` → done, skip.
-- `started` → in flight. Stop and report — don't double-spawn a story.
-- `backlog` / `unstarted` → candidate.
+- `done` / `cancelled` → skip.
+- `in-progress` → in flight. Stop and report — don't double-spawn a story.
+- `open` / `draft` → candidate.
 
-**NEXT** = the candidate whose blockers (issues that *block* it, via relations) are all
-`completed`/`canceled`, lowest `sortOrder` (ties: lowest identifier). No candidate and
-nothing in flight → epic done; say so, stop.
+**NEXT** = the candidate whose blockers are all done/cancelled, lowest `NN` prefix. No
+candidate and nothing in flight → epic done; say so, stop.
 
-Print a terse numbered list — `identifier  title  state`, marking NEXT — and ask: spawn
-NEXT, or stop so the user can re-order / `/rescope` children first? **Wait for "go".** The
-project's DAG *is* the decomposition; never re-plan it here.
+Print a terse numbered list — `NN  slug  title  status`, marking NEXT — and ask: spawn NEXT,
+or stop so the user can re-order / `/rescope` children first? **Wait for "go".** The epic
+block's DAG *is* the decomposition; never re-plan it here.
 
 ## 5. Fold in context — only if `CONTEXT` non-empty
 
-After "go", `CONTEXT` rides with the child: post it as a comment on NEXT's Linear issue
-(`commentCreate`), so it survives materialization refreshes and is visible to the team.
+After "go", `CONTEXT` rides with the child: append it under `## Local notes` in NEXT's brief
+file, so the lane reads it on every resume.
 
 ## 6. Spawn
 
 ```bash
-BRIEF=$(~/.dotfiles/scripts/linear-brief.sh "<NEXT-ID>")
-~/.dotfiles/scripts/linear-ticket.py state --id "<NEXT-ID>" --state "<STARTED>"
-wt <NEXT-ID>
+sed -i '' 's/^status: .*/status: in-progress/' "<NEXT-BRIEF>"
+wt <NEXT-SLUG>
 ```
 
-`STARTED`: `ENGH-*` → `Execution`, else `In Progress` (same rule as `/pickup` §2.5). This
-is what marks the child in flight — §3's classification and the one-story-at-a-time stop
-condition read it. State-move failure → log one line, still spawn.
-
-`linear-brief.sh` materializes the child's description as the lane's local cache brief; `wt`
-resolves it by the `linear:` frontmatter. Normal single lane off the now-current `BASE`: the
-brief drives it end-to-end through `/ship`. Branch type defaults to `feature/` — override
-with `wt --type <prefix> <NEXT-ID>`.
+The `status:` flip is what marks the child in flight — §4's classification and the
+one-story-at-a-time stop condition read it. Normal single lane off the now-current `BASE`:
+the brief drives it end-to-end through `/ship-pr`. Branch type defaults to `feature/` —
+override with `wt --type <prefix> <NEXT-SLUG>`.
 
 ## 7. Report, then stop
 
-> Lane spawned for `<NEXT-ID>` (<k> of <N> stories complete) off `<BASE>`. Re-run
+> Lane spawned for `<NEXT-SLUG>` (<k> of <N> stories complete) off `<BASE>`. Re-run
 > `/epic <EPIC> <BASE>` after its PR merges to spawn the next story. This pane is done.
 
 ## Stop conditions
 
-- Missing `EPIC` / `BASE`, or project not found — ask or report, stop.
-- Resolved to a single project-less issue — stop; redirect to `/pickup`.
+- Missing `EPIC` / `BASE`, or no epic folder found — ask or report, stop.
+- Resolved to a single flat brief — stop; redirect to `/pickup`.
 - ff-merge failure — surface, stop.
-- A child is already `started` — report it, stop. One story in flight at a time.
-- User doesn't confirm NEXT — stop; they'll re-order or `/rescope` in Linear first.
+- A child is already `in-progress` — report it, stop. One story in flight at a time.
+- User doesn't confirm NEXT — stop; they'll re-order or `/rescope` the child first.
 - After spawn — done. Don't follow the lane.

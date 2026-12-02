@@ -7,13 +7,10 @@ User-facing helpers + terminal toys. Most are on `PATH` via `~/.dotfiles/scripts
 | Script | What it does |
 | --- | --- |
 | _(tix moved out)_ | `tix` now ships from github.com/gitpancake/tix — install with `pipx install tix-cli`. It's a pure reader; `status:` is a hand-driven field (`ticket-status-sync.py` was sunset 2026-06-16). |
-| `slack-tldr.py` | Socket-Mode daemon: subscribes to configured Slack channels, writes raw text alerts to a state file rendered by `slack-watch`. |
-| `slack-tldr-pane.sh` | Static (passive) renderer for the alert state. `watch -tcn2 ~/.dotfiles/scripts/slack-tldr-pane.sh`. |
 | _(art toys moved out)_ | The ASCII art pieces + their watcher daemons now ship from github.com/gitpancake/terminal-art (working copy: `$ART_REPO`, default `~/Documents/code/terminal-art`). Only the gitignored `*.config.local` watcher configs stay here. |
 | `git-watch.py` | Lightweight git HEAD watcher. Writes commit feed state. Lighter cousin of terminal-art's `commit-watcher.py`. |
 | `redact_chatlogs.py` | Regex secret redactor for `~/.claude/projects/` transcripts. Run before sharing. |
 | `granola-tix-review.py` | Pull today's Granola transcripts → Opus reviews them against `~/.claude/tickets/` → interactive prompt to accept/skip new tickets, edits, redundancy calls. Learns from past decisions. |
-| `linear-ticket.py` | Linear GraphQL client — replaces the Linear MCP so lanes never load its tool schemas. `create` → make an issue, print `identifier<TAB>url` (used by `/ship` §2.5 + bugfinder). `comment --id AE-NNNN` → post a comment (agents). Key from `$LINEAR_API_KEY` or `scripts/linear-ticket.config.local` (gitignored). |
 ## ASCII art toys
 
 The pieces live in the terminal-art repo (github.com/gitpancake/terminal-art) — that clone is the working copy; edit and commit there. Launched via the `art` zsh function (defined in `zsh/.zshrc`): `art <name>` runs `~/.local/share/art/<name>.py`, defaulting to `hologram` with no args. Current toys: `art hologram`, `art city`, `art ourman`, `art eminem` (plus `art watch` for the reactive matrix).

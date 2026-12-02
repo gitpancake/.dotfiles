@@ -1,5 +1,5 @@
 ---
-description: Architecture audit — smells/DRY/SOLID/complexity sweep → ranked findings → Linear ticket proposals. Report-only until "go".
+description: Architecture audit — smells/DRY/SOLID/complexity sweep → ranked findings → ticket-brief proposals. Report-only until "go".
 argument-hint: [path]
 ---
 
@@ -8,7 +8,7 @@ argument-hint: [path]
 Audits the repo's code architecture and proposes tickets. Two mirrors govern this
 command: `/self-audit` (report-only posture, stop conditions) and `/scope` §4–6
 (ticket house style, draft-stop-go cadence). **Never edits code. Never creates
-branches, worktrees, or Linear anything.**
+branches, worktrees, or tickets.**
 
 If `$ARGUMENTS` names a path, audit only that subtree. Empty → whole repo.
 
@@ -49,8 +49,9 @@ Merge in the main session, dedupe (same file + same theme = one finding), rank b
 
 - Keep the ticket set small enough to actually get picked up — quality bar over
   quantity; when in doubt a finding goes to the noted list, not a brief.
-- ≥3 findings sharing one structural theme → propose an **epic** (Linear project +
-  child issues, blocking relations as the DAG); isolated findings → single issues.
+- ≥3 findings sharing one structural theme → propose an **epic** (an epic folder with
+  `_epic.md` + `NN-<child>.md` children and a dependency DAG); isolated findings → single
+  briefs.
 - Everything below the bar → **"noted, not ticketed"** list. Never written as tickets.
 
 ## 4. Draft. Stop.
@@ -58,7 +59,7 @@ Merge in the main session, dedupe (same file + same theme = one finding), rank b
 Render in chat:
 
 1. Findings table — rank, file:line, smell, refactoring, payoff, size.
-2. Proposed ticket set — titles, teams, epic-vs-singles grouping.
+2. Proposed ticket set — titles, areas, epic-vs-singles grouping.
 3. The noted-not-ticketed list.
 
 **Stop.** Write nothing before an explicit "go". Edits → revise, re-render, stop
@@ -66,8 +67,8 @@ again.
 
 ## 5. On "go": write
 
-- Tickets → Linear via the `linear` skill, house style per `/scope` §4 (description
-  sections, team per global CLAUDE.md §Linear teams, blocking relations for epics).
+- Tickets → brief files under `$TICKETS_DIR`, house style per `/scope` §4 (same body
+  sections, `<area>/` per the existing tree, an epic folder when the findings group).
   - Each description: Context quotes the finding's evidence; acceptance criteria state
     the verifiable refactoring outcome, never "improve code".
 - Full audit (including noted-not-ticketed) →

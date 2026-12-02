@@ -108,7 +108,7 @@ The filesystem is the database (per `~/.claude/CLAUDE.md`). Sprawl = friction. P
 
 **Global `~/.claude/`:**
 
-- `tickets/` — materialization cache only (Linear is the tracker). Flag cache files older than 30d (stale — safe to delete; `linear-brief.sh` re-materializes on demand).
+- `tickets/` — the ticket tree itself, and the only tracker. Flag briefs still `status: open` with no matching branch or PR for 30d+ (stale scope — candidates to close or `/rescope`), never delete one on your own.
 - `handoffs/` — count, oldest mtime. Flag if count > 50 (cleanup candidate) or any handoff > 30d (archive candidate).
 - `plans/` — count, oldest mtime. Cross-reference each `<slug>.md` against active git branches (`git -C <wt> branch --show-current` across worktrees from §2). Plans with no matching branch = **orphan**. List orphans.
 - `audits/` — count + dates.

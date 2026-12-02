@@ -1,11 +1,11 @@
 ---
-description: Retro on completed integration/feature. GH PRs + git + Linear → Notion.
+description: Retro on completed integration/feature. GH PRs + git + local ticket tree → markdown retro.
 argument-hint: <integration-name or free-text scope>
 ---
 
 # /retrospective $ARGUMENTS
 
-Data-driven retrospective on a completed feature or integration. Pulls from GitHub PRs, git commits, and Linear (the ticket source of truth — read via the `linear` skill / `linear-gql.py`) to build a structured retro, then publishes to Notion under the Engineering page.
+Data-driven retrospective on a completed feature or integration. Pulls from GitHub PRs, git commits, and the local ticket tree (`$TICKETS_DIR`, the source of truth) to build a structured retro, then writes it to disk.
 
 If `$ARGUMENTS` is empty, infer from conversation context — what integration or feature was just discussed, shipped, or closed. State the inferred scope in one sentence and proceed to §1. If no context either, ask and stop.
 
@@ -33,9 +33,9 @@ Run all in parallel. Use the resolved name to build keyword search strings.
 - `gh pr list --state all --limit 200 --json number,title,state,createdAt,mergedAt,headRefName,additions,deletions,closedAt,body --search "<keywords>"` — all PRs matching the integration name.
 - `git log --all --since="<start>" --until="<end>" --oneline --decorate` — full commit timeline in window.
 - `git log --all --since="<start>" --until="<end>" --format="%H %ad %s" --date=short | grep -iE "revert|rip|strip|drop|remove|undo|abandon"` — rework signals.
-- Linear via `linear-gql.py`: `searchIssues(term: "<keywords>")` plus a `projects(filter: {name: {containsIgnoreCase: ...}})` probe — issues + epic projects at every stage (done, cancelled, backlog, in-progress); read descriptions of the strong matches.
+- `grep -rli "<keywords>" "${TICKETS_DIR:-$HOME/.claude/tickets}" --include='*.md'` — briefs and epics at every stage; read the strong matches in full.
 
-Gracefully skip any source that's unavailable (no `gh` auth, no `$LINEAR_API_KEY`, no git history). Note what was skipped.
+Gracefully skip any source that's unavailable (no `gh` auth, no ticket tree, no git history). Note what was skipped.
 
 ## §3. Analysis
 

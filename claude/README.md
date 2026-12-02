@@ -22,7 +22,7 @@ Configuration, hooks, agents, commands, skills, and lane primitives for [Claude 
 | `skills/` | Skills — `grill-with-docs`, `to-issues`, `tdd`, `diagnose`, `handoff`. Each is a dir with `SKILL.md`. |
 | `hooks/` | Shell hooks invoked on session events (notification, tool use, stop, user-prompt-submit). |
 | `scripts/` | Remaining helper scripts — `plan-lint.sh`, `verify-clean.sh`, `prune-*.sh`. (`ticket-status-sync.py` was sunset 2026-06-16; `status:` is now hand-driven.) Lane-orchestration scripts moved to **[wt-lanes](https://github.com/gitpancake/wt-lanes)**. |
-| `bin/` | PATH-exposed leftover tools — `git-watch`, `slack-tldr`, `slack-watch`. Lane bins (`wt`, `wt-gc`) moved to **[wt-lanes](https://github.com/gitpancake/wt-lanes)**. `tix` ships from **[tix](https://github.com/gitpancake/tix)** (`pipx install tix-cli`). |
+| `bin/` | PATH-exposed leftover tools — `git-watch`, `claude-lane`. Lane bins (`wt`, `wt-gc`) moved to **[wt-lanes](https://github.com/gitpancake/wt-lanes)**. `tix` ships from **[tix](https://github.com/gitpancake/tix)** (`pipx install tix-cli`). |
 
 LaunchAgent plists (installed into `~/Library/LaunchAgents/`):
 
@@ -46,7 +46,7 @@ What `wt` produces:
 - `.claude/agent-state` seeded to `IDLE` (visible to `tmux/agent-board.sh`)
 - new tmux window running `claude-lane` with `--model $WT_MODEL` appended by wt (override with `WT_CLAUDE=…` or `WT_MODEL=…`)
 
-`wt` resolves its arg against `$TICKETS_DIR` (default `~/.claude/tickets`; zsh `chpwd` hook scopes it to `~/.claude/tickets/<project>/` inside a repo) as a filename slug or a `linear:` breadcrumb. That tree is a **materialization cache**, not a tracker: Linear is the source of truth, and `scripts/linear-brief.sh <ID>` writes a Linear issue's description into the cache so `wt`/`/pickup` can spawn from it. No ticket in Linear → `/scope` it first.
+`wt` resolves its arg against `$TICKETS_DIR` (default `~/.claude/tickets`; zsh `chpwd` hook scopes it to `~/.claude/tickets/<project>/` inside a repo) as a filename slug or an epic folder name. That tree IS the tracker — the file a lane reads is the ticket. Brief missing → the lane asks you to `/scope` it first.
 
 Modes:
 
@@ -62,11 +62,11 @@ Layout default = new tmux window; override `WT_LAYOUT=pane|session`. Monitor pan
 
 ## Workflow
 
-Linear is the database (read + write via the `linear` skill / `scripts/linear-gql.py`). A single ticket is a Linear issue whose description is the brief; an epic is a Linear project with child issues and blocking relations as the dependency DAG. `$TICKETS_DIR` holds only disposable materialized copies for lanes.
+`$TICKETS_DIR` is the database. A single ticket is one markdown brief; an epic is a folder with `_epic.md` + `NN-<child>.md` children and a dependency DAG in the epic's story block. There is no external tracker.
 
 ```
-/scope <free text>           → engineer a Linear issue (or project + child issues
-                               with a blocking-relation DAG for an epic)
+/scope <free text>           → engineer a brief file (or an epic folder with
+                               child briefs + a dependency DAG)
 tix                          → terminal ticket explorer (github.com/gitpancake/tix).
                                pure reader; status: is hand-driven (sync sunset).
                                p pickup → wt · e $EDITOR · R/n /rescope|/scope via claude
@@ -74,7 +74,7 @@ tix                          → terminal ticket explorer (github.com/gitpancake
 wt <slug>                    → autonomous lane (see "Parallel worktree lanes")
 /pickup <slug> <BASE> [ctx]  → wt wrapper: sync to a base branch + fold in extra context
 /epic <epic-slug> <BASE>     → confirm an epic's ordered story list, then spawn the next child lane
-/ship                        → commit + push + PR + repo-appropriate review (Claude only for cartage-agent tix tasks)
+/ship-pr                     → commit + push + PR + /code-review on the branch diff
 /address-feedback <PR#>      → triage PR comments, spawn a lane on the PR's branch
 /resume [desc]               → resume from the most recent handoff doc
 /rebase                      → rebase onto base, auto-resolve trivial conflicts
@@ -85,7 +85,7 @@ wt <slug>                    → autonomous lane (see "Parallel worktree lanes")
 /rescope                     → refine an existing brief with new notes
 ```
 
-Lane stops only on (1) arbiter `approve` on the final sha (or PR opened, in repos without `arbiter.yml`), or (2) genuine blocker / `needs-human` verdict. Reviews fire automatically on PR open/push (Devin + Codex reviews → Arbiter required `arbiter` commit status); Chuck is retired (2026-08-04) — never tag `@chuck-noland-cartage`. Watch the agent board — red row → look. Otherwise leave it alone. At the context threshold, `/handoff` to a fresh session instead of compacting.
+Lane stops only on (1) `/code-review` findings fixed and pushed with CI green on the final sha, or (2) genuine blocker. There is no review bot — the lane reviews its own diff with `/code-review`. Watch the agent board — red row → look. Otherwise leave it alone. At the context threshold, `/handoff` to a fresh session instead of compacting.
 
 ## Cost awareness
 
@@ -103,7 +103,7 @@ Three layers of friction keep heavy Opus usage from silently draining Max-plan b
 **Preventive — CLAUDE.md.** `CLAUDE.md` instructs Claude to propose the **batch pattern** (one LLM call → plan, script applies) before any N-item operation, grep-before-read on big files, and subagent dispatch for broad lookups.
 
 Model selection:
-- **Opus** — cockpit default. Workflow (Linear briefs, fresh-context lanes, `/handoff`) is context-efficient enough.
+- **Opus** — cockpit default. Workflow (local briefs, fresh-context lanes, `/handoff`) is context-efficient enough.
 - **Sonnet** — autonomous wt lanes (`WT_MODEL=sonnet` via wt-lanes; `WT_MODEL=opus wt …` per lane when reasoning-heavy). Lanes are 75% of cache-read spend — biggest model lever.
 - **Haiku** — bulk mechanical edits only (20+ identical changes).
 

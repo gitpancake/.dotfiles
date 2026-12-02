@@ -1,57 +1,51 @@
 ---
-description: Pickup Linear ticket — materialize brief, sync base, fold context, spawn wt lane.
+description: Pickup local ticket brief — sync base, fold context, spawn wt lane.
 argument-hint: <TICKET> [BASE-BRANCH] [--fork] [extra context...]
 ---
 
 # /pickup $ARGUMENTS
 
-Wraps `wt` for the common pickup: materialize the ticket's brief from Linear (source of
-truth), sync the cockpit to a base branch, fold in any extra context, spawn the lane. Do
-**not** edit project source — this command only prepares and spawns.
+Wraps `wt` for the common pickup: resolve the ticket's brief under `$TICKETS_DIR`, sync the
+cockpit to a base branch, fold in any extra context, spawn the lane. Do **not** edit project
+source — this command only prepares and spawns.
 
 ## 1. Parse
 
 `$ARGUMENTS` = `<TICKET> [BASE] [--fork] [context...]`:
-- **token 1** — `TICKET` (required). A Linear id (`ENGH-123` — the normal case) or the slug
-  of an already-materialized brief. Empty → ask, stop.
+- **token 1** — `TICKET` (required). A brief slug, or an epic folder name. Empty → ask, stop.
 - **token 2** — `BASE` (optional, default `main`). Base branch to spawn off (or land onto —
   see §4). `.` = use the cockpit's current branch as-is. Token 2 is BASE only when it's `.`
   or names a real branch (`git rev-parse --verify --quiet "origin/<token2>" ||
   git show-ref --verify --quiet "refs/heads/<token2>"`); anything else means BASE was
-  omitted → `BASE=main`, and token 2 onward is context. `/pickup ENGH-600` → `BASE=main`,
+  omitted → `BASE=main`, and token 2 onward is context. `/pickup fix-auth-timeout` → `BASE=main`,
   synced to latest `origin/main` in §4.
 - **`--fork`** (optional flag, anywhere after token 2) — force fork-off mode even when BASE
   is already checked out elsewhere. See §4.
 - **rest** — `CONTEXT` (optional). Free-text notes for the lane.
 
-## 2. Materialize the brief
+## 2. Locate the brief
 
-`TICKET` is a Linear id (`^[A-Za-z]+-[0-9]+$`) — the normal case:
 ```bash
-BRIEF=$(~/.dotfiles/scripts/linear-brief.sh "<TICKET>")
+BRIEF=$(wt --print-brief "<TICKET>")
 ```
-Fetches the issue's description over the Linear API and writes it as a local **cache** brief
-(frontmatter `linear: <TICKET>`, `source: linear`) under `$TICKETS_DIR`, printing its path.
-Idempotent (an existing materialization wins, never clobbered) — the file now lives on disk,
-so `wt` resolves it by id on the spawn call (§5) and the lane reads it on every resume. The
-brief is the Linear description verbatim; the lane plans slices from it as-is. Non-zero exit
-(id not found in Linear) → stop, report. The cache file is never the source of truth — scope
-changes go through `/rescope` (which refreshes it).
 
-- **`TICKET` is a bare slug** → `wt --print-brief <TICKET>` (the resolver `wt` itself uses —
-  don't re-implement). Path printed → use it, but check its `linear:` frontmatter; empty →
-  the ticket never made it to Linear — tell the user to `/scope` it, stop. Non-zero exit →
-  no such ticket anywhere; `/scope` it first, stop.
-- **The Linear issue belongs to a project being driven as an epic** (has a project + sibling
-  blocking relations) and the user seems to be working the epic → mention `/epic <project>
-  <BASE>` confirms story order; proceed here only if they explicitly want this one child.
+This is the one resolver `wt` itself uses (slug → epic folder name) — don't re-implement the
+lookup. The file IS the ticket: the lane reads it on every resume and plans slices from it
+as-is.
+
+- **Non-zero exit / no path printed** → no such brief; tell the user to `/scope` it, stop.
+- **`basename "$BRIEF"` == `_epic.md`** → it's an epic, wrong command. Stop and point at
+  `/epic <TICKET> <BASE>`.
+- **The brief is a child inside an epic folder** and the user seems to be working the whole
+  epic → mention `/epic <epic-slug> <BASE>` confirms story order; proceed here only if they
+  explicitly want this one child.
 
 ## 2.3. Staleness check — only when scope may have drifted
 
-Scope drifts in meetings between /scope and /pickup. Fetch the gate inputs in one query
-via the `linear` skill — `issue(id:){ updatedAt labels { nodes { name } } }` — and run the
-check only when the issue carries the `evidence-grounded` label OR its `updatedAt` is older
-than 5 days. Otherwise skip (the common fresh-ticket path stays one cheap Linear read).
+Scope drifts in meetings between /scope and /pickup. Gate on the brief itself: run the check
+only when its frontmatter carries `evidence: grounded` OR the file's mtime is older than 5
+days (`find "$BRIEF" -mtime +5`). Otherwise skip — the common fresh-ticket path spends
+nothing here.
 
 When gated in:
 
@@ -67,21 +61,6 @@ scope → surface it and ask:
 
 Wait for the answer. Misses, older hits, or gate not met → continue silently. This check
 never edits the brief — that's `/rescope`'s job.
-
-## 2.5. Move the ticket to its started state
-
-Picking up = work starts now. Move the Linear issue (skip for a bare slug with no
-`linear:` id):
-
-```bash
-~/.dotfiles/scripts/linear-ticket.py state --id "<TICKET>" --state "<STARTED>"
-```
-
-`STARTED` by team prefix: `ENGH-*` → `Execution` (that team has no "In Progress");
-everything else → `In Progress`. Unknown name → the script dies listing the team's
-states; rerun with its started-type name. Already started → script no-ops. Any failure
-(network, key) → log one line and continue — never block the spawn on a state move.
-(`In Review` comes later: `/ship` moves the ticket when the PR opens.)
 
 ## 3. Fold in context — only if `CONTEXT` non-empty
 
@@ -168,8 +147,7 @@ Report, then stop:
 ## Stop conditions
 
 - Missing `TICKET` — ask, stop. (Missing `BASE` is not a stop — defaults to `main`.)
-- Ticket not found in Linear (and no materialized brief for a bare slug) — report, stop and
-  point at `/scope`. A Linear id that *does* resolve is materialized in §2, not a stop.
+- No brief for `TICKET` — report, stop and point at `/scope`.
 - Cockpit sync unrecoverable (fork-off mode): dirty tree, or rebase conflict after
   abort — surface, stop. (Clean divergence auto-rebases, not a stop.)
 - After spawn — done. Don't follow the lane.

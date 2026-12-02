@@ -55,8 +55,6 @@
 ## Tickets and handoffs
 
 - Local ticket briefs live under `$PI_TICKETS_DIR` when set, otherwise `~/.pi/tickets/<project>/`. (`$TICKETS_DIR` is Claude's home, `~/.claude/tickets/<project>/` — do not write Pi briefs there.)
-- Linear has no MCP in this harness. Do not look for Linear MCP tools, query Linear GraphQL directly, inspect `$LINEAR_API_KEY`, or manually discover team/label IDs.
-- Linear is a write-only sink via `~/.dotfiles/scripts/linear-ticket.py` only. Use named args; the script resolves team, state, assignee, and label names itself.
-- Create Linear tickets only from authorized workflows (`/ship` PR reference ticket, bugfinder confirmed bug) with `LINEAR_TICKET_CREATE_OK=1 ~/.dotfiles/scripts/linear-ticket.py create ...`.
+- There is no external tracker in this harness: no Linear, Jira or Notion. A brief is a markdown file and nothing else. Do not look for tracker MCP tools or ticket ids.
 - Handoffs should be written to `~/.pi/agent/handoffs/` by default.
 - Pi skills are the source of specialized workflows. Load the matching skill before TDD, diagnosis, handoff, production integration debugging, or converting plans to tasks.

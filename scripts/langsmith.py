@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
-"""Thin LangSmith REST client — mirrors rootly.py / slack-bots.py.
+"""Thin LangSmith REST client — mirrors granola.py / pocket.py.
 
 No MCP (the LangSmith MCP is frequently unauthed in-session), no re-deriving the
 API each time. Encodes the auth quirk, the runs/query gotchas, and the known
-Cartage prod session so "look at run X" / "what tool-errored in prod today" is one call.
+configured prod sessions, so "look at run X" / "what tool-errored in prod today" is one call.
 
 Auth: resolves LANGSMITH_API_KEY + LANGSMITH_WORKSPACE_ID from env, then
 ~/.claude/.env, then ~/.pi/.env. Never echoes them. The key is WORKSPACE-SCOPED:
@@ -23,9 +23,8 @@ runs/query gotchas baked in:
   - errors live on llm/chain/tool child runs (e.g. AbortError on llm/chain), NOT
     on the root agent run — so `--error` deliberately does not force run_type=tool.
 
-The two known prod tracer sessions (`prod`/`agent`/`agent-production` and
-`employees`/`employees-production` aliases) resolve from LANGSMITH_PROJECT_AGENT_PROD
-and LANGSMITH_PROJECT_EMPLOYEES_PROD — env, then ~/.claude/.env, then ~/.pi/.env.
+The alias sets (`prod`/`agent`/`agent-production` and `employees`/`employees-production`)
+resolve from LANGSMITH_PROJECT_AGENT_PROD and LANGSMITH_PROJECT_EMPLOYEES_PROD — env, then ~/.claude/.env, then ~/.pi/.env.
 Unset -> those aliases fail with a clear error; a bare session id or a session
 name (looked up via `sessions --match`) still works either way.
 """
@@ -59,7 +58,7 @@ def _load(var):
     return None
 
 
-# The two prod tracer sessions we actually fetch from, if configured.
+# Tracer sessions to fetch from, if configured.
 AGENT_PROD = _load("LANGSMITH_PROJECT_AGENT_PROD")
 EMPLOYEES_PROD = _load("LANGSMITH_PROJECT_EMPLOYEES_PROD")
 
@@ -272,7 +271,7 @@ def cmd_raw(a):
 
 
 def main():
-    p = argparse.ArgumentParser(description="LangSmith REST client (Cartage)")
+    p = argparse.ArgumentParser(description="LangSmith REST client")
     sub = p.add_subparsers(dest="cmd", required=True)
 
     ps = sub.add_parser("sessions", help="list projects/sessions (by run_count desc)")

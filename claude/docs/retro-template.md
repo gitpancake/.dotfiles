@@ -43,6 +43,6 @@ Two callout blocks — only lessons the data supports:
 
 **Abandoned PR Log**
 
-Collapsible list (Notion toggle) of all closed-not-merged PRs: number, title, date closed,
+Collapsed list of all closed-not-merged PRs: number, title, date closed,
 additions+deletions, reason (inferred from title / surrounding commits / replacement PR —
 flag as "inferred" if not explicit).

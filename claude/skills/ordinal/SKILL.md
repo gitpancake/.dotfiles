@@ -36,7 +36,7 @@ O=~/.dotfiles/scripts/ordinal.py
 "$O" create --title "Agents that ship" --publish-at "2026-10-28 09:00" --copy-file post.md
 
 # with an image from the linkedin-card skill
-ASSET=$("$O" upload ~/Desktop/cartage-post.png | jq -r .assetId)
+ASSET=$("$O" upload ~/Desktop/post-image.png | jq -r .assetId)
 "$O" create --title "..." --publish-at "2026-10-30 09:00" --copy-file post.md --asset "$ASSET"
 
 # publish a draft at its publishAt, or move it
@@ -53,7 +53,7 @@ ASSET=$("$O" upload ~/Desktop/cartage-post.png | jq -r .assetId)
 
 `~/.dotfiles/scripts/weekly-linkedin.sh` runs every Monday 08:30 via launchd
 (`ai.henry.linkedin-weekly`). It reads the prompt in `weekly-linkedin.prompt.md`, mines the
-last 7 days (merged PRs, Linear issues Henry completed, Granola/Pocket digests), drafts three
+last 7 days (merged PRs, briefs he closed out, Granola/Pocket digests), drafts three
 posts for Tue / Thu / Sat 09:00, creates them in Ordinal as `ForReview`, and writes the
 digest to `~/.claude/linkedin-logs/summary-<date>.md`.
 

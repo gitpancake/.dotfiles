@@ -2,15 +2,16 @@
 # Fixture for lane-main-guard.sh. Run: bash ~/.claude/hooks/tests/lane-main-guard.test.sh
 set -u
 hook=~/.claude/hooks/lane-main-guard.sh
-lane=/Users/henrypye/Documents/code/cartage-agent/.claude/worktrees/some-lane
-cockpit=/Users/henrypye/Documents/code/cartage-agent
+cockpit=${GUARD_TEST_REPO:-$HOME/Documents/code/job-radar}
+lane=$cockpit/.claude/worktrees/some-lane
 fails=0
 
 run() {
   local want=$1 name=$2 cwd=$3 cmd=$4
   local out verdict
   out=$(jq -n --arg c "$cmd" --arg d "$cwd" '{tool_name:"Bash",tool_input:{command:$c},cwd:$d}' | WT_TYPE= bash "$hook")
-  verdict=$(jq -r '.hookSpecificOutput.permissionDecision // "allow"' <<<"${out:-{\}}")
+  [[ -z "$out" ]] && out='{}'
+  verdict=$(jq -r '.hookSpecificOutput.permissionDecision // "allow"' <<<"$out")
   if [[ "$verdict" == "$want" ]]; then echo "ok    $name"; else echo "FAIL  $name (want $want, got $verdict)"; fails=$((fails+1)); fi
 }
 

@@ -8,7 +8,7 @@ Uncertain about a fact: grep source → re-read brief → re-read prompt. Ask on
 
 ## Act, Don't Offer
 
-Reversible or read-only next step → do it, then report. That covers: Linear description/comment edits, prod and log reads, status re-checks, running the script just discussed, fixing the thing just diagnosed. Never close on "Want me to…?", "Say the word", "Affirm or override", "Which one?" for those — the answer is always yes and the round trip is the cost. Confirm first only for irreversible or outward actions: prod writes, force-push, deletes, messages to customers/Slack, paid review rounds.
+Reversible or read-only next step → do it, then report. That covers: brief edits, log reads, status re-checks, running the script just discussed, fixing the thing just diagnosed. Never close on "Want me to…?", "Say the word", "Affirm or override", "Which one?" for those — the answer is always yes and the round trip is the cost. Confirm first only for irreversible or outward actions: prod writes, force-push, deletes, messages to customers/Slack, paid review rounds.
 
 ## Tone
 
@@ -18,14 +18,14 @@ Direct, terse, opinionated. Match user energy. No disclaimers/hedging/preamble.
 
 **Compressed replies (caveman), always on.** Drop articles/filler/pleasantries. Fragments OK. Abbreviate (DB/auth/config/fn/impl), arrows for causality (X → Y), one word when one word enough. Technical terms exact; errors quoted exact; code blocks unchanged. Write NORMAL prose for: code/commits/PR bodies/tickets, security warnings, irreversible-action confirmations, multi-step sequences where fragment order risks misread. "stop caveman" / "normal mode" → revert.
 
-**Explanations, and anything I will paste, are written simply.** When I ask why or how, or say I am confused — and for any Slack post, update, summary, or doc I will hand to someone — write short full sentences in plain words (paulgraham.com/simply.html). Answer first. A yes/no question gets yes or no as its first word. Twelve lines at most unless I ask for more. No headers or tables in an answer to one question. Caveman stays for status and ops chatter.
+**Explanations, and anything I will paste, are written simply.** When I ask why or how, or say I am confused — and for any update, summary, or doc I will hand to someone — write short full sentences in plain words (paulgraham.com/simply.html). Answer first. A yes/no question gets yes or no as its first word. Twelve lines at most unless I ask for more. No headers or tables in an answer to one question. Caveman stays for status and ops chatter.
 
 ## Diagnosis
 
 A root cause is a claim about what the failing thing is doing right now. Earn it by reading that thing.
 
 - **Read the failing thing first.** The live row, the run, the deployed commit, the vendor's response, the failed step's own error. Code that should produce the behaviour is not the behaviour.
-- **Check you are looking at now.** `git fetch origin && git status -sb` before quoting a file as current behaviour; a checkout behind `origin/main` is history. Then search merged PRs from the last 48 hours, Linear, and memory for the symptom. The fix is often already shipped.
+- **Check you are looking at now.** `git fetch origin && git status -sb` before quoting a file as current behaviour; a checkout behind `origin/main` is history. Then search merged PRs from the last 48 hours and memory for the symptom. The fix is often already shipped.
 - **Mark every causal sentence Observed or Inferred.** Observed: I ran this, and here are the 3–10 lines of output that show it. Inferred: it follows from X, and Y is the check that would confirm it.
 - **Only an Observed cause gets the `Root cause: <layer>` line** (`prompt:<skill|memory|global rule>` or `code:<path>`), placed before any fix list. Otherwise close with `Leading hypothesis:` and the one check that splits it from the runner-up. If that check is read-only, run it before replying.
 - **A subagent's or a lane's finding is Inferred** until you have read its evidence yourself.
@@ -46,30 +46,52 @@ The bar is a lower defect rate, not more PRs.
 
 Self-describe via Agent/skills schemas — don't list. Org preamble: known org codebase → prepend `~/.claude/org/<org>/preamble.md`.
 
-**Lane work → slash command, never manual.** Picking up a ticket/epic, shipping, addressing feedback = always the slash command (`/pickup`, `/epic`, `/scope`, `/ship`, `/address-feedback`). Never hand-roll the equivalent (manual `git worktree add` + branch, raw Agent spawn for the lane). The command owns worktree/branch/lane creation — a manual worktree collides with `wt`'s own and gets the lane killed. If unsure a command covers the task, invoke it and let it decide. (Exempt: read-only Explore/research agents, and `/resume` — which continues existing work in-session and never spawns. This rule is about *starting* lane work.)
+**Lane work → slash command, never manual.** Picking up a ticket/epic, shipping, addressing feedback = always the slash command (`/pickup`, `/epic`, `/scope`, `/ship-pr`, `/address-feedback`). Never hand-roll the equivalent (manual `git worktree add` + branch, raw Agent spawn for the lane). The command owns worktree/branch/lane creation — a manual worktree collides with `wt`'s own and gets the lane killed. If unsure a command covers the task, invoke it and let it decide. (Exempt: read-only Explore/research agents, and `/resume` — which continues existing work in-session and never spawns. This rule is about *starting* lane work.)
 
 ## Ticket Lifecycle
 
-**Source of truth: Linear.** Read AND write via the **`linear` skill** (arbitrary GraphQL via `~/.dotfiles/scripts/linear-gql.py`); `~/.dotfiles/scripts/linear-ticket.py` stays the fast path for `create`/`comment`/`state`. Local ticket tree RETIRED 2026-08-04 — `$TICKETS_DIR` survives only as a lane materialization cache (below), never a source of truth; no MCP either (skill covers everything). Status/scope/progress/"what's left" → query Linear. User says "ticket"/"epic"/"AOA-###"/"ENGH-###" → look it up in Linear.
+**Source of truth: `$TICKETS_DIR`, and nothing else.** A ticket is a markdown brief on
+disk: `~/.claude/tickets/<project>/<area>/<slug>.md`, project subfolder = git repo
+basename, `$TICKETS_DIR` set per-repo by the zsh `chpwd` hook. No external tracker — no
+Linear, Jira or Notion, no ids to reconcile, nothing to post status to (retired
+2026-12-02). Status/scope/progress/"what's left" → read the tree (`ls`/`grep`/`Read`).
+User says "ticket"/"epic" → look in `$TICKETS_DIR`. A future employer's tracker gets wired
+in then, not pre-assumed now.
 
-**Shapes & template.** Single ticket = Linear **issue**; the description IS the brief and follows the house template (`docs/engineering-linear-template.md` in cartage-agent): **Requirement** (user-facing outcome, 2-3 sentences) → **Context** (why) → **Acceptance Criteria** (checkboxes, each a testable yes/no — never "works correctly") → **Limitations** (out of scope, each WITH its why — kills scope creep + relitigating) → **Proof** (defined BEFORE work starts: Manual Tests as concrete steps/evidence, Automated Tests to be added; ticket missing Proof → ask "what will you show to prove this works?") → **Signatures** (@product approves AC/Limitations/Proof, @owner confirms manual tests local+prod, @eng final; real names when known). Engineered `/scope` briefs add Surface area + Reversibility. Epic = Linear **project**: same template at project level (Requirement / Context / AC / Limitations / Size & Order), children = issues carrying per-story detail, **blocking relations mirror the dependency DAG**, fib estimates summing to the stated time budget. Exemplar: off-git `c9bdadb3cdfc` (ENGH-335..343). **Prose style: Write Simply** (paulgraham.com/simply.html) — short sentences, plain words, decode internal shorthand in place ("a tombstone revision, so history survives"), keep exact technical names (paths, workflows, flags) verbatim. Linear content is self-contained: NO local paths (`~/.claude/...`), no references to local ticket files.
+**Shapes & template.** Single ticket = one brief file, and the file IS the brief:
+**Requirement** (user-facing outcome, 2-3 sentences) → **Context** (why) → **Acceptance
+Criteria** (checkboxes, each a testable yes/no — never "works correctly") → **Limitations**
+(out of scope, each WITH its why — kills scope creep + relitigating) → **Proof** (defined
+BEFORE work starts: Manual Tests as concrete steps/evidence, Automated Tests to be added;
+brief missing Proof → ask "what will you show to prove this works?"). Engineered `/scope`
+briefs add Surface area + Reversibility. Epic = a folder: `_epic.md` (same template at
+epic level, plus Size & Order and the dependency DAG in its `<!-- epic-stories -->` block)
++ `NN-<child>.md` children carrying per-story detail, each sized to one context window.
+**Prose style: Write Simply** (paulgraham.com/simply.html) — short sentences, plain words,
+decode internal shorthand in place ("a tombstone revision, so history survives"), keep
+exact technical names (paths, workflows, flags) verbatim.
 
-**Linear teams.** Engineering epics/stories → **ENGH** (`Engineering`). Agent-created work → **AOA** (`AO - Agents`): `/ship`'s PR ticket, `bugfinder`'s bugs, everything Chuck/Kelly write (`LINEAR_TEAM_KEY=AOA`). Human ops work → **AO** (`Autonomy Operations`), the `linear-ticket.py --team` default. **`AE`/`Autonomy Eng` is RETIRED** — creating there fails `Entity is retired: team`, and listing teams still shows it, so only a create attempt reveals this. Old `AE-####` ids stay valid and are reconciled in place; never re-create them on AOA. A create that fails → report and continue unprefixed, never substitute a team on your own.
+**Lane bridge.** `wt` reads the brief file directly — the file is the ticket, so there is
+nothing to materialize and no cache to invalidate. Scope edits go to the file (`/rescope`).
+`## Local notes` appended by lanes = lane scratch, never scope. No brief → `/scope` it.
 
-**Lane bridge.** `wt` reads a brief file on disk. `~/.dotfiles/scripts/linear-brief.sh <ID>` materializes a Linear issue's description into `$TICKETS_DIR` (frontmatter `linear: <ID>`) so `wt`/`/pickup` can resolve + spawn. The file is a **disposable cache**: scope edits go to Linear (`/rescope`), then delete + re-materialize. `## Local notes` appended by lanes = lane scratch, never scope. Ticket has no brief in Linear → `/scope` it.
+**Slug rule.** Applies to branch names + brief filenames: no numbers, descriptors not IDs. `pr3475-split` → `pr-token-pricing-split`. `issue-1284-fix` → `fix-auth-timeout`. Reason: IDs rot (PR# changes pre-merge, issue# meaningless out of tracker), descriptors carry meaning when grepping the tree. Exception: the epic-child ordering prefix (`NN-<child>.md`) — structural, not part of the slug.
 
-**Slug rule.** Applies to branch names + materialized brief filenames: no numbers, descriptors not IDs. `pr3475-split` → `pr-token-pricing-split`. `issue-1284-fix` → `fix-auth-timeout`. Reason: IDs rot (PR# changes pre-merge, issue# meaningless out of tracker). Everywhere else the Linear id (`ENGH-###`) is the canonical handle.
+- **Single**: `/scope` → brief at `<area>/<slug>.md` (grill-with-docs runs inside /scope, lanes do not re-grill). `/pickup <slug> <BASE> [ctx]` (or `wt <slug>`) → autonomous lane: reads brief, plans slices, opens `/tdd` for behavior-changing slices, commits per layer, `/handoff` at ~240K ctx, `/ship-pr`.
+- **Epic**: `/scope` → `<area>/<epic-slug>/_epic.md` + `NN-<child>.md` children + dependency DAG. `/epic <epic-slug> <BASE>` confirms the order and spawns the next unblocked child as a single lane.
 
-- **Single**: `/scope` → Linear issue (grill-with-docs runs inside /scope, lanes do not re-grill). `/pickup <ID> <BASE> [ctx]` (or `wt <ID>` after materializing) → autonomous lane: reads brief, plans slices, opens `/tdd` for behavior-changing slices, commits per layer, `/handoff` at ~240K ctx, `/ship`.
-- **Epic**: `/scope` → Linear project + child issues + blocking DAG. `/epic <project> <BASE>` reads child states from Linear, confirms order, spawns the next unblocked child as a single lane.
+**Autonomous semantics.** `wt` = fire-and-forget; the lane OWNS its review loop end-to-end, and that loop is `/code-review` in the lane itself — no review bot, no `@`-tag, no commit-status gate, nothing to poll. **In a lane, or spawning one: READ `~/.claude/docs/lane-protocol.md` first** — it owns the review loop, stop conditions, and the handoff contract (`lane-done.sh` / `lane-handoff.sh` as final tool call).
 
-**Autonomous semantics.** `wt` = fire-and-forget; the lane OWNS its review loop end-to-end (reviews fire automatically on PR push — Arbiter/Devin/Codex; Chuck retired). **In a lane, or spawning one: READ `~/.claude/docs/lane-protocol.md` first** — it owns the review loop, stop conditions, and the handoff contract (`lane-done.sh` / `lane-handoff.sh` as final tool call).
-
-**Review-gate polling is ONE tool call, through Monitor:** `git push && ~/.claude/scripts/devin-review.sh gate <PR-url>; echo GATE_EXIT=$?` run with the Monitor tool (`timeout_ms: 900000`). The script sleeps internally; under Monitor the lane stays reachable for follow-ups and the last line carries the exit code. A lane's Bash tool has no `run_in_background` (`claude-lane` disables background tasks), and the guard hook denies a foreground Bash gate. Never `sleep 90 && …status`, never `for i in $(seq …); do gh pr checks …`, never `devin-review.sh status` in a loop — each is a full-context turn spent reading "pending", and it's where lanes get killed from the cockpit. Timed out (exit 4) → call `gate` once more, then `lane-pause.sh review`.
+**Polling is still ONE tool call, through Monitor.** What a lane waits on now is CI, not a
+reviewer: `gh pr checks <PR> --watch` under the Monitor tool (`timeout_ms: 900000`, load it
+with `ToolSearch("select:Monitor")`). Never `sleep 90 && gh pr checks`, never a
+`for i in $(seq …)` poll loop — each round is a full-context turn spent reading "pending",
+and it is where lanes get killed from the cockpit. A lane's Bash tool has no
+`run_in_background` (`claude-lane` disables background tasks).
 
 ## Tool Routing: Skills First, MCP Fallback
 
-Domain covered by a local skill or script → use it FIRST; MCP is the fallback, never the first reach. Mapping: Axiom → `axiom-api` skill, LangSmith → `langsmith-api` / `/langsmith`, Linear → `linear` skill / `linear-ticket.py`, Slack reads/cleanup → `cartage-bots`, Wilson store → `wilson-memories`, meetings → `granola`/`pocket`, paging → `rootly`, Sentry → `sentry-api`, PostHog → `posthog-api`, Trigger.dev → `trigger-api`, Attio → `attio-api`, Firestore dev/prod → `prod-firestore`, prod app Postgres → `prod-postgres` (read-only role, no write URL on this machine), gcloud → CLI direct via Bash (no MCP). Skills carry the auth quirks, response-shape handling, and cost discipline the raw MCP tools lack; MCP schemas also bloat context via ToolSearch. Only fall back to `mcp__*` when the skill path genuinely fails (missing capability, hard auth error) — and say so when you do. No skill covers the domain (Notion, Playwright) → MCP fine directly.
+Domain covered by a local skill or script → use it FIRST; MCP is the fallback, never the first reach. Mapping: Railway → `railway` skill, LangSmith → `scripts/langsmith.py`, Backblaze B2 → `backblaze`, Wise → `wise`, name.com DNS → `namecom`, meetings/reading → `granola`/`pocket`, LinkedIn → `ordinal`, CV work → the `cv-*` commands, gcloud → CLI direct via Bash (no MCP). Skills carry the auth quirks, response-shape handling, and cost discipline the raw MCP tools lack; MCP schemas also bloat context via ToolSearch. Only fall back to `mcp__*` when the skill path genuinely fails (missing capability, hard auth error) — and say so when you do. No skill covers the domain (Playwright) → MCP fine directly.
 
 ## Shell Gotchas (zsh)
 
@@ -123,17 +145,17 @@ Cost driver = context size × agentic-loop length, NOT user turns (turn cap reti
 
 ## Briefs & PRDs
 
-Brief = Linear issue description: context + acceptance criteria. Re-read every lane resume / loop iteration — compounds. Epic child stories sized to one context window. `## Local notes` in the materialized cache file = lane decisions, not narration — never treat as scope.
+Brief = the file under `$TICKETS_DIR`: context + acceptance criteria. Re-read every lane resume / loop iteration — compounds. Epic child stories sized to one context window. `## Local notes` = lane decisions, not narration — never treat as scope.
 
 ## Git Workflow
 
-- **Local `main` is read-only — never commit to it, in any cartage repo.** Both ai-employees and cartage-agent gate `main` behind required status checks (verified 2026-09-01), so a direct push is always rejected: a local-main commit strands as unpushable noise lanes never see (they branch off `origin/main`) and wedges `wt` fast-forwards. Everything lands branch → PR — docs included (`CONTEXT.md` pins ride `/scope` §7's throwaway-worktree docs-PR, exempt from `/ship`'s ticket). Local main found ahead of origin → lift the commits onto a branch, PR + merge, then `git reset --hard origin/main`.
+- **Local `main` is read-only in any repo whose `main` is protected.** A direct push is rejected there, so a local-main commit strands as unpushable noise lanes never see (they branch off `origin/main`) and wedges `wt` fast-forwards. Everything lands branch → PR, docs included. Local main found ahead of origin → lift the commits onto a branch, PR + merge, then `git reset --hard origin/main`. A personal repo with an unprotected `main` is the user's call, and committing straight to it still needs asking.
 - Branches: `feature/`, `fix/`, `refactor/`. Never `user/`. Main deployable.
 - Auto-commit per chunk. Separate: schema, backend, frontend.
 - Never push unless asked. PR title <70 chars. Squash merge.
 - Worktree default for non-trivial. Cleanup only on confirmed merge.
 - **Sibling lanes + main moves → `/rebase-all` from the cockpit.** Never relay "main moved to <sha>" into lane panes by hand, never have each lane poll main and rebase itself; one cockpit pass fans the rebases and force-pushes clean replays.
-- **Open PR via `/ship`, never raw `gh pr create`.** `/ship` §2.5 creates the PR's Linear team-reference ticket (composed from real commits+diff) via `scripts/linear-ticket.py create`. Hand-rolling the PR skips the ticket and the team loses the reference.
+- **Open PR via `/ship-pr`, never raw `gh pr create`.** `/ship-pr` fills the repo's PR template from the real commits + diff, links the local brief, and hands the branch to `/code-review`. Hand-rolling the PR skips the review loop. (`/ship-pr`, not `/ship`: the built-in `/ship` is a different, Claude-Code-provided command.)
 
 ## Secrets / Env
 

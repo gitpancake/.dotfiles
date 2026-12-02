@@ -14,9 +14,9 @@ Feedback is NEVER deferred to a separate lane.
 ## Testing discipline
 
 Test runs are SCOPED to the files your slice touches — never repo-wide. Never run a full
-suite or suite-level script: `bun run test:wilson`, bare `bun test` with no path,
-`test:all`, or equivalents. In cartage-agent the Wilson suite is live-LLM tests — a full
-run burns real API spend and wall-clock for coverage CI already owns. Run only targeted
+suite or suite-level script: bare `bun test`/`npm test` with no path, `test:all`, or
+equivalents. A suite that calls a live model or a paid API burns real spend and wall-clock
+for coverage CI already owns. Run only targeted
 paths (`NUM_RUNS=1 NODE_ENV=test bun test <path/to/file>`); pre-existing failures outside
 your slice are not yours to chase.
 
@@ -81,7 +81,7 @@ into context. `Read` big files with `offset`/`limit` after a grep, never whole.
 
 ## Subagents in a lane: never `fork`
 
-A `fork` inherits the lane's entire context. On the AOA-4554 lane (2026-09-10) nine
+A `fork` inherits the lane's entire context. On one lane (2026-09-10) nine
 parallel forks each started at 259K and ran to 484K–672K; one hit the 200-turn cap
 mid-`git rebase` on the shared worktree, one ran the PR review loop the parent already
 owned, and a nested fork was refused so that fork spawned 20 background agents instead.
@@ -109,10 +109,9 @@ The brief's **Proof → Manual Tests** are the lane's to run — every step, bef
 The PR body carries the evidence and the "performed on dev" checkbox is ticked only when
 they ran. "Needs a human on dev" is never a ship-time caveat: a step the lane truly cannot
 reach pauses the lane (`WAITING:input`, below) BEFORE `/ship`, and everything else runs.
-PR #9137 (ENGH-1881) shipped with "both steps need a human"; told to do them itself, the
-lane had the VM up, the token minted and a whitelist test number found in four minutes —
-the capability was never missing, only the decision. PR #8415 (ENGH-1392) cleared the
-arbiter's manual-testing gate with no human in the loop.
+A lane has shipped with "both steps need a human" and then, told to do them itself, had the
+VM up, the token minted and a test number found in four minutes — the capability was never
+missing, only the decision.
 
 **Run the whole manual test in ONE subagent, never inline.** Screenshots read back
 with `Read` cost 150K–290K characters each, and manual-test work was the open item in
@@ -152,14 +151,10 @@ The full procedure is the repo's `docs/testing/playwright.md`; what the subagent
    references its screenshot as `![alt](01-step.png)`, and `--body-file` plus every
    `--attach` go in ONE `gh pr edit` call. `--attach` rewires only a reference whose
    path resolves to the attached file; anything else stays a broken image and the upload
-   lands as an orphan at the bottom (PRs #10142–#10178, 2026-10-27), and the hook and the
-   arbiter now count that as missing evidence. NEVER an `evidence/*` branch, never a
-   blob link into the repo, never an image in the PR diff — the arbiter blocks all
-   three, and a lane that pushed one cannot recover (PR #9118 ended in a self-override
-   that paged a maintainer). Next to each screenshot, paste the outcome as text a reader
+   lands as an orphan at the bottom, which counts as missing evidence. NEVER an
+   `evidence/*` branch, never a blob link into the repo, never an image in the PR diff. Next to each screenshot, paste the outcome as text a reader
    can check: the API response, the dev Postgres row, the rendered message.
-5. `gh pr edit --body-file` → the arbiter re-runs on `edited`; poll with one
-   `devin-review.sh gate` call.
+5. `gh pr edit --body-file` once, with every `--attach` in the same call.
 
 Never a local dev server, never the Playwright MCP (lanes have none), never a hand-rolled
 token script. Anything verifiable over HTTP without a browser — chat API, a route — `curl`
@@ -174,16 +169,16 @@ the URL in `## Local notes`, before `/ship`, never a note in the PR body.
 
 ## Pre-ship self-review (Opus gate)
 
-Every lane runs this after its last slice is committed and BEFORE `/ship`. Why: external
-reviewers hunt hardest on the first push, then anchor on verifying their own prior
-findings — on PR #7448 a bug introduced by a fix commit (`selectedColumns` silent
-narrowing) sailed past Devin, Greptile, and the arbiter, and a fresh-context "review this
-diff for bugs" caught it. This gate is that fresh read, before the bots ever see the code.
+Every lane runs this after its last slice is committed and BEFORE `/ship-pr`. Why: a
+reviewer anchored on the code it just wrote misses what a fresh read catches — a bug
+introduced by a fix commit (a silent column narrowing) survived three automated reviewers
+and fell to a cold "review this diff for bugs". This gate is that fresh read, before the
+PR exists.
 
-The gate is bounded. PR #7619 ran 14 rounds (27 commits) because "exit on zero findings"
-never terminates against a reviewer told to hunt: every fix is new surface, rounds 10–14
-churned one defensive date-parsing branch, round 11 regressed, and the arbiter still
-blocked on hygiene the loop never touched. Rounds measure patience, not quality.
+The gate is bounded. A lane once ran 14 rounds over 27 commits because "exit on zero
+findings" never terminates against a reviewer told to hunt: every fix is new surface,
+the last rounds churned one defensive date-parsing branch, one of them regressed, and the
+hygiene the loop never touched was still red. Rounds measure patience, not quality.
 
 **Hard cap: 3 rounds.** Round 1 reviews the whole branch; rounds 2–3 review only the fix
 diff since the last reviewed sha. Anything still open after round 3 is recorded, not
@@ -195,21 +190,15 @@ fixed.
    `wt` into the repo's `.git/hooks`) runs those guards itself and refuses the push
    when one is red, printing the failed guards. A refused push is a guard failure to
    fix and commit, never a reason to retry, set `WT_SKIP_GUARDS`, or push from
-   elsewhere; the hook takes ~5s (it skips `credless-test-hermetic`, a hang detector
-   CI still runs). In
-   cartage-agent that is `bun run gates/prChecks/runGuards.ts` (every `check:*` guard —
-   boolean-naming, prettier, ring violations, pr-body-claims, migration rules — each falls
-   back to the merge-base with `origin/main` when its `*_BASE_SHA` env is unset), then
-   `bun type-check`, `bun run lint`, and the unit tests scoped to the touched paths. Another
-   repo → whatever its `.github/workflows/` runs under `pr-checks`. On 2026-10-27 all seven
-   open lane PRs were red on first push, every failure a guard that would have failed
-   locally in under five minutes; each push re-fires Arbiter, Devin and Greptile, so a
-   red first push costs a full review round, not a retry.
-1. **Hygiene pre-check (before any reviewer).** Run the arbiter's own gates from
-   `REVIEW.md` §PR hygiene against the diff: does it touch `src/schemas/**` or another
-   persisted shape (→ `needs-human` is guaranteed; the PR body must tell the migration
-   story)? Does it change a user-facing surface (→ screenshots required: produce them per
-   §Manual testing and put them in the PR body at open time, not after the arbiter asks)?
+   elsewhere; the hook takes ~5s. The checks themselves are the repo's own: its guard
+   runner if it has one, then typecheck, lint, and the unit tests scoped to the touched
+   paths — otherwise whatever its `.github/workflows/` runs under `pr-checks`. Seven lane
+   PRs once went red on first push, every failure a guard that would have failed locally
+   in under five minutes.
+1. **Hygiene pre-check (before any reviewer).** Run the repo's own review checklist
+   (`REVIEW.md`, `CONTRIBUTING.md`, or the PR template) against the diff: does it touch a
+   persisted shape (→ the PR body must tell the migration story)? Does it change a user-facing surface (→ screenshots required: produce them per
+   §Manual testing and put them in the PR body at open time, not after a reviewer asks)?
    Does the brief's Proof list manual tests (→ every one ran, evidence pasted in the body,
    checkbox ticked — a PR is not ready with any of them "not done")?
    A persisted-shape change → write the finding into `## Local notes`, and `lane-pause.sh`
@@ -244,9 +233,9 @@ fixed.
 5. Squash every fix commit into the slice commit it corrects before `/ship` (`git rebase
    -i` is unavailable; use `git reset --soft <slice-parent>` + recommit, or
    `git commit --fixup` + `GIT_SEQUENCE_EDITOR=true git rebase --autosquash`). A PR of
-   27 "round N" commits gives Devin/Greptile a worse diff to review, not a better one.
+   27 "round N" commits gives any reviewer a worse diff to read, not a better one.
    Never squash after the PR is open.
-6. Then `/ship`.
+6. Then `/ship-pr`.
 
 Fix rounds during the review loop are the same blind spot: a fix commit is NEW surface
 the bots won't re-hunt. Before pushing any fix round, run the mechanical gates (step 0)
@@ -254,160 +243,27 @@ and then ONE gate pass scoped to the unpushed work (`/code-review --since @{u}`)
 same tagging rule, fix what it confirms as `in-scope-blocking`, then push. That single pass does not count toward the cap, and it
 never spawns a second pass.
 
-## Review loop (after `/ship`)
+## Review loop (after `/ship-pr`)
 
-Roster state (verified 2026-08-10 late): **Devin's billing 402 outage is OVER** — the
-trigger works again (proof: PR #6810, trigger → review in 3 min, arbiter consumed it).
-**Macroscope is deprecated** (ENGH-509 / PR #6807 removes its config; it no longer reviews
-new PRs — do not wait on `macroscopeapp[bot]`). Post-#6807, Greptile joins the roster and
-Devin becomes mention-gated to high-blast-radius paths; the arbiter reads whatever
-reviewers are present. The `arbiter` commit status remains the required gate throughout —
-`pending — "waiting for reviewer output"` means no reviewer has posted on the head sha
-yet, so make one fire.
+There is no review bot, no commit-status gate and nothing to poll: the lane reviews its own
+work with **`/code-review`** on the branch diff, in-session, right after `/ship-pr` opens
+the PR.
 
-0. **Gate check — repo has `arbiter.yml`? Check BEFORE triggering anything.** Run
-   `test -f .github/workflows/arbiter.yml` (or `ls .github/workflows/ | grep -i arbiter`)
-   in the worktree first. Missing → this repo has no arbiter gate; skip the entire
-   review loop below, note "no reviews on this repo" in the report, and go straight to
-   `lane-done.sh`. This check is a plain, instant `Bash`/`Read` call — never spend a
-   `Monitor`-wrapped `devin-review.sh gate` round finding this out; that burns up to
-   ~9 min discovering what a file-existence check answers in milliseconds (PR #1518,
-   ai-employees — no `arbiter.yml` in that repo, caught only after a gate round had
-   already been armed).
+1. **Run it.** `/code-review` on `origin/main...HEAD`. Default effort; `high` when the diff
+   crosses persistence, auth, money or a public interface.
+2. **Judge every finding.** Blockers first, then nits. A finding you reject is rejected in
+   writing in `## Local notes` with the evidence that makes it wrong — never silently.
+3. **Fix on the PR branch**, commit per layer, push. Findings are never deferred to another
+   lane and never left for the cockpit.
+4. **Re-run `/code-review` once** after the fix pass when the fixes touched logic rather
+   than prose. A second clean pass is the end of the loop; a third round means the lane is
+   iterating on itself — stop and pause with `review` instead.
+5. **CI still gates the head.** `lane-done.sh` refuses a red head, so wait for the
+   check-runs on the final sha (`gh pr checks <PR> --watch` under Monitor, one call) before
+   finishing.
 
-1. **Request + wait — ONE tool call per round.** After the PR opens, and after EVERY
-   subsequent push of fixes:
-
-   ```bash
-   git push && ~/.claude/scripts/devin-review.sh gate "https://github.com/{owner}/{repo}/pull/<PR>"
-   ```
-
-   Run it through the **Monitor** tool (load it with `ToolSearch("select:Monitor")`):
-   `cd <worktree> && git push && ~/.claude/scripts/devin-review.sh gate "<PR url>"; echo
-   GATE_EXIT=$?` with `timeout_ms: 900000`. A lane's Bash tool has no `run_in_background`
-   — `claude-lane` disables background tasks, so passing it fails with
-   `InputValidationError` (43 of 43 attempts, 09-26 → 10-01) — and the guard hook denies
-   a foreground Bash `gate`, because it would freeze the lane for up to ~9 min. Under
-   Monitor the lane stays reachable, each poll line arrives as an event, and the last
-   line carries the exit code. It is still ONE tool call — do not start a second one or
-   poll beside it. `gate` does the whole round internally:
-   triggers a Devin review if none covers the current head sha, then waits for a
-   SETTLED arbiter verdict — sleeping inside the script, NOT across model turns. Settled means the `arbiter` status on the head sha is
-   newer than every reviewer post on that sha and unchanged across two polls. This is
-   the whole point: the arbiter posts a verdict on every push BEFORE any reviewer has
-   read the sha and re-runs 3-5 min after each reviewer round, so the first terminal
-   status is stale (PR #8665: push-time block 03:01:00, Devin 03:02:21, Greptile
-   03:02:35, real verdict 03:06:44 — a lane reading the first one fixed the wrong list
-   and never saw Devin's or Greptile's findings until they were pasted in by hand).
-   On exit `gate` prints summary JSON, then EVERY finding on the head sha — the
-   arbiter verdict comment, each reviewer's review body, each inline comment still
-   applying — and mirrors them to `<lane>/.claude/review-findings.md`. That printout
-   IS step 2's input; nothing else needs fetching. `devin-review.sh findings <PR-url>`
-   re-prints it without waiting. Exit 0 = arbiter `success`; 4 = unsettled/pending
-   after the window (call `gate` once more, then `lane-pause.sh review` per stop
-   condition 3); 5 = arbiter block; 6 = arbiter needs-human and 8 = arbiter
-   needs-holland (address findings EXACTLY as for 5, push, gate once more, THEN pause
-   on the hold — see step 3); 9 = arbiter success but `prompt-owner-review` is
-   awaiting an owner (`lane-pause.sh prompt-owner 'PR #<N> awaiting <owners>'`);
-   10 = CI is red on the head sha — a GitHub Actions check-run (`pr-checks`, `guards`,
-   `PG Migration Check`, …) concluded failure, whatever the arbiter said. The printout
-   ends with a `### CI failures` section carrying each failed job's `##[error]` lines
-   (e.g. `2 guard(s) failed: boolean-naming, prettier`). Fix those AND every arbiter
-   finding in the same push, run `bun run gates/prChecks/runGuards.ts` locally first,
-   then gate once more. `gate` never exits 0 while `pr-checks` is queued or running,
-   and the arbiter never reads CI, so arbiter `success` on a red sha is normal and is
-   not done (PR #10460: arbiter success 21:56, guards red 21:58, lane-done 22:03).
-   Exits 5, 6, 8 and 10 all mean step 2 runs; the only exits that skip step 2 are 0 and 9. `devin-review.sh status|trigger|
-   wait`, `sleep N &&` polls, and loops over `commits/<sha>/status` are DENIED in lanes
-   by `~/.claude/hooks/review-gate-guard.sh` — a denial means use `gate`, not a retry.
-   The script handles auth internally — never source `.env.local` or handle the API key
-   yourself. `402` from a bare `trigger` = billing relapse — never loop-retry;
-   `lane-pause.sh review`, report. Making the gate inseparable from the push matters:
-   a poll started before a push never covers the new sha.
-2. **Judge, then address** — the findings `gate` printed. READ every one: Codex, Greptile
-   (every P1/P2 inline comment), Devin, and the arbiter's own advisory notes. Repo
-   `REVIEW.md` is authoritative for severity markers: 🔴 (bug) and 🟨 (security) are
-   blocking, 🟡 is not. Give each finding a verdict before touching code: **valid** (you
-   can state the input that breaks), **invalid** (one line of evidence), or **design
-   change** (it asks for a new field on a persisted shape, a new abstraction, or a changed
-   contract). A reviewer is not smarter than the brief — on four PRs reviewed 2026-09-15
-   every finding was accepted as true and fixed at once, and many later findings were
-   real bugs those fixes introduced. Fix every valid blocking finding, each with a
-   failing test first, and the valid 🟡 ones that are cheap and clearly right. Record
-   the invalid ones in `## Local notes` with their evidence. A design change is not the
-   lane's call: `lane-pause.sh` with `WAITING:input:<the choice>` and stop. Commit, run
-   one self-review gate pass on the unpushed fix (§Pre-ship self-review), push, back to
-   1. A needs-human or needs-holland verdict does NOT skip this step: the hold withholds the merge,
-   it never withholds the judging and the fix pass. On PR #8431 the lane reported
-   needs-human and stopped with five Greptile P1/P2 comments and four arbiter notes
-   unread — that is the failure mode this sentence exists to prevent.
-   **Two rounds, then brake.** If the second post-ship fix round does not reach arbiter
-   `success`, do not start a third. `lane-pause.sh review` with one paragraph in
-   `## Local notes` on why it is circling — which findings keep returning and what each
-   fix changed. Rounds past two measure patience, not quality.
-3. **Terminal** — the loop ends on: required `arbiter` commit status `success` on the
-   final head sha with ZERO unjudged findings and ZERO unfixed valid blocking findings
-   across all present reviewers — or the two-round brake — or a design-change pause —
-   or an arbiter `needs-human` verdict on a head sha where every finding the lane CAN
-   address is already addressed (→ report what remains for the human, then stop; a human
-   must release it). The `needs-human-review` label is sticky across pushes and is never
-   the signal — read the arbiter status description on the head sha. A new push resets
-   arbiter to `pending`; check it on the FINAL sha:
-
-   ```bash
-   gh api repos/{owner}/{repo}/commits/<head-sha>/status \
-     --jq '.statuses[] | select(.context=="arbiter")'
-   ```
-
-   **`needs-holland` is a conversation, not a wait.** The arbiter's verdict carries "The
-   question for Holland:". Holland March (`@holland-march-cartage`) takes the case within
-   ~10 minutes and posts his review and his question to the author in Slack
-   `#eng-pull-requests`, one thread per PR, which a lane cannot read. So the lane answers the
-   arbiter's question itself, at once, as a PR comment that starts with
-   `@holland-march-cartage`: the decision, the evidence (file:line, test names, run ids),
-   and what trade-off it accepts. Holland's GitHub webhook opens or continues the case on
-   that mention and he closes it as `unblock` from the PR. Then
-   `lane-pause.sh holland 'PR #<N>: <the question> — answered at <comment url>'`: the tab
-   blinks purple and the cockpit's hold watcher (`lane-holds.sh`) marks the lane done when
-   Holland unblocks, or red when he posts findings. The detail names the question and
-   links the answer, never "awaiting Holland", and a lane never keeps gating a hold. On
-   2026-11-01 three PRs sat six hours because each lane paused on "awaiting Holland" while
-   his question sat unread in Slack.
-
-Chuck is RETIRED (2026-08-04): never tag `@chuck-noland-cartage`, never poll for a
-`chuck-noland[bot]` comment.
-
-### Owner gates (cartage-agent): the runtime one is ours to release
-
-Three required commit statuses sit beside `arbiter` and hold a PR on a human roster, not
-on findings: `wilson-runtime-owner-review` (`src/server/agents/WilsonV3/runtime/**`,
-`gates/ownerGate/**`, `gates/wilsonRuntimeOwner/**`), `prompt-owner-review`
-(prompts/knowledge, `*.prompts.ts`), `wallet-owner-review` (cartage-pay, bills, wallet).
-`failure`/`pending` on one of these is never a findings loop — there is nothing to fix —
-and `override-devin-gate` releases none of them.
-
-**Henry (`gitpancake`) is on the `wilson-runtime-owner-review` roster, and the lane's `gh`
-runs as him** (`gh api user --jq .login` → `gitpancake`). That gate is never a human
-blocker for a lane and never goes in a pause message as "awaiting @gitpancake". It is
-released by the lane, mechanically: `devin-review.sh gate` does it itself the moment the
-arbiter settles `success` on the head sha (remove + re-add `wilson-runtime-owner-override`,
-then wait for the status to flip; exit 7 if it does not). A red
-`wilson-runtime-owner-review` while the arbiter is still blocked is simply pending — fix
-the arbiter's findings first, because any later push re-raises the gate and a label granted
-on an earlier commit is a stale override it rejects (`override was for an earlier commit —
-remove and re-apply`). To release a head that is already final without a full gate round:
-
-```bash
-~/.claude/scripts/devin-review.sh release-runtime-gate "https://github.com/{owner}/{repo}/pull/<PR>"
-```
-
-Never approve the PR as a release (the lane's author is the PR author, and GitHub refuses
-self-approval).
-
-`prompt-owner-review` and `wallet-owner-review` stay human-held (their rosters live in the
-repo's gate workflows under `.github/workflows/` and `gates/`): report which one is red and
-stop, never report the PR as clean, never apply their override labels — each gate checks
-the labeler's login against its roster, so a non-owner add is a no-op (`last applied by someone off the owner roster`).
+Human comments can still land on the PR after the lane is done — those are the cockpit's
+`/address-feedback` pass, not the lane's.
 
 ## Stop conditions
 
@@ -417,24 +273,17 @@ Every stop ends in exactly ONE of three final tool calls: `~/.claude/scripts/lan
 A turn that ends with none of them shows on the cockpit as `stopped without a pause code`,
 red, and counts as a breach. A lane stops ONLY on:
 
-1. Every finding from all present reviewers on the final sha judged, every valid blocking
-   one fixed — plus Arbiter `success` on that sha — plus every CI check-run on that sha
-   green (`gate` exit 0 asserts both; `lane-done.sh` refuses a red head) — plus
-   `wilson-runtime-owner-review` self-released on that sha when the PR touches runtime
-   paths — + `lane-done.sh` run.
+1. Every `/code-review` finding on the final sha judged, every valid blocking one fixed and
+   pushed, plus every CI check-run on that sha green (`lane-done.sh` refuses a red head),
+   + `lane-done.sh` run.
 2. Genuine blocker: ambiguity not in the brief (`ambiguity`), repeated test failure on the
-   same root cause (`test-loop`), missing credential (`creds`), a reviewer finding that is
-   a design change (`input`), or two post-ship fix rounds without arbiter `success`
+   same root cause (`test-loop`), missing credential (`creds`), a finding that is really a
+   design change (`input`), or two fix rounds that still leave `/code-review` blocking
    (`review`, never a third round).
-3. A hold on the final sha AFTER one full fix pass (every Greptile/Devin/arbiter finding
-   fixed or rejected with evidence in `## Local notes`): `needs-human` → `human`,
-   `needs-holland` → `holland` (after the answer comment), `prompt-owner-review`
-   awaiting an owner → `prompt-owner`. The tab blinks purple; the cockpit's hold watcher
-   marks the lane done when the person releases it. A hold verdict with unread reviewer
-   comments is never a stop.
-4. No reviewer output ~15 min after a trigger round, or the gate still unsettled after a
-   second call → `lane-pause.sh review 'PR #<N> review pending'`, without claiming done.
-5. Ctx nudge with a full slice still remaining → handoff (below).
+3. CI red on the final sha for a cause outside the diff (infrastructure, a flaky external
+   dependency, a missing repo secret) after one honest attempt → `lane-pause.sh review
+   'PR #<N>: <the red check> — <why it is not the diff>'`, without claiming done.
+4. Ctx nudge with a full slice still remaining → handoff (below).
 
 ## Ctx nudge + handoff
 

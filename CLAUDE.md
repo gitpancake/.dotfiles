@@ -6,7 +6,7 @@ Personal dotfiles for macOS and WSL2 (Ubuntu). Symlinked into `$HOME` by `instal
 
 Most surface area is documented in subdirectory READMEs:
 
-- `README.md` — top-level: tree, lane workflow, agent board, slack TLDR, art tooling
+- `README.md` — top-level: tree, lane workflow, agent board, art tooling
 - `pi/README.md` — Pi config layout (settings, keybindings, extensions, prompts, skills, themes)
 - `claude/README.md` — Claude Code config layout (settings, hooks, agents, commands)
 - `tmux/README.md` — tmux config + status bar
@@ -23,7 +23,7 @@ This file is the project memory layer for Claude — it captures the gotchas and
 - `~/.tmux.conf`, `~/.tmux/tmux-status.sh` → `tmux/` (lane-orchestration `~/.tmux/agent-board.sh` now owned by [wt-lanes](https://github.com/gitpancake/wt-lanes))
 - `~/.claude/CLAUDE.md`, `settings.json`, `agents/`, `commands/`, `hooks/`, `scripts/`, `skills/`, `bin/` → `claude/` (some `hooks/`, `scripts/`, `bin/` entries now come from wt-lanes — both repos write into the same target dirs)
 - `~/.pi/agent/AGENTS.md`, `settings.json`, `keybindings.json`, `extensions/`, `prompts/`, `skills/`, `themes/`, `bin/` → `pi/`; private Pi runtime state stays outside git (`auth.json`, `.env.local`, `sessions/`, `npm/`, `git/`)
-- `~/.dotfiles/scripts/*` is on PATH via `.zshenv` so `slack-watch`, `slack-tldr` etc. resolve from any cwd
+- `~/.dotfiles/scripts/*` is on PATH via `.zshenv` so `git-watch`, `art` etc. resolve from any cwd
 - `~/Library/LaunchAgents/local.*.plist` → `claude/local.*.plist` (user agents)
 - focus-guard plists are **LaunchDaemons** — `install-mac.sh`/`rewire-symlinks.sh` *copy* (not symlink) `focus-guard/local.focus-*.plist` → `/Library/LaunchDaemons/` (root) and `bootstrap` them; scripts copied to `/usr/local/bin`. Editing the repo files does **not** hot-update — re-run install or `sudo rewire-symlinks.sh`.
 
@@ -65,8 +65,8 @@ Nothing blocks tools and nothing auto-writes a doc mid-session — nudges are am
 Lane Claudes spawned via `wt` route through `claude/bin/claude-lane` (via `$WT_CLAUDE` in zshenv). The launcher does three things vs raw `claude`:
 
 1. **`ulimit -t 1800`** — per-process CPU cap (30min). Inherited by all descendants (RLIMIT_CPU preserved across fork+exec). Counted per-process, so each `tsc --noEmit` gets its own clock — won't kill a healthy long-running session, will reap a runaway typecheck.
-2. **`PATH=~/.claude/lane-bin:$PATH`** — slots a `bun` shim ahead of the real one that wraps invocations in `timeout 300`. Cartage's `bun type-check` (= `tsc --noEmit`) peaks at ~4.4 GB RSS; the shim ensures it can't outlive its lane Claude. The shim resolves the real `bun` by walking PATH and skipping its own dir, so it doesn't recurse.
-3. **`--strict-mcp-config --mcp-config ~/.claude/mcp.lane.json`** — drops **every** MCP server for lane work (config is an empty `mcpServers`). Stdio ones save ~5 node procs × 50–100 MB per lane; HTTP ones (linear-server, sentry) were dropped 2026-06-09 after 7d of lane transcripts showed 0 calls — and Linear is doctrine-banned in lanes anyway (write-only via `linear-ticket.py`).
+2. **`PATH=~/.claude/lane-bin:$PATH`** — slots a `bun` shim ahead of the real one that wraps invocations in `timeout 300`. A large monorepo's `bun type-check` (= `tsc --noEmit`) can peak over 4 GB RSS; the shim ensures it can't outlive its lane Claude. The shim resolves the real `bun` by walking PATH and skipping its own dir, so it doesn't recurse.
+3. **`--strict-mcp-config --mcp-config ~/.claude/mcp.lane.json`** — drops **every** MCP server for lane work (config is an empty `mcpServers`). Stdio ones save ~5 node procs × 50–100 MB per lane; HTTP ones were dropped 2026-06-09 after 7d of lane transcripts showed 0 calls.
 
 Plus `hooks/lane-reaper.sh` runs at SessionEnd: if cwd is inside `.claude/worktrees/`, it SIGTERMs any `tsc/vitest/jest/playwright` proc whose own cwd lives under the lane (3s grace, then SIGKILL). Covers the orphan-after-crash case the ulimit can't catch — e.g. Claude SIGKILL'd while child build was mid-flight and reparented to launchd. macOS bash 3.2 compatible (no `mapfile`). Logs to `~/.claude/logs/lane-reaper.log`.
 
@@ -75,10 +75,6 @@ Cap is per-lane; concurrent lane count is intentionally uncapped.
 ## Worktree write guard
 
 `claude/hooks/worktree-write-guard.sh` (PreToolUse) — kills the recurring wt-lane **cwd→main leak**: a lane runs with cwd in its worktree but an Edit/Write fires with an absolute path rooted at the main checkout (or a sibling lane), so the edit lands outside the lane while the branch looks clean. Engages only for write tools (Edit/Write/NotebookEdit/MultiEdit) **and** only when cwd is a linked worktree (`git-dir != git-common-dir`). Blocks (exit 2) when the canonical target is under the main checkout but not under the current worktree — sibling worktrees caught for free. Passes relative paths, in-lane abs paths, `~/.claude/tickets` briefs, `/tmp`, and any normal main-repo session. Pure shell + one `python3 realpath` (resolves non-existent Write targets).
-
-## Linear ticket guard
-
-`claude/hooks/linear-ticket-guard.sh` (PreToolUse) — closes the **scope→Linear leak**: free-form work calling `~/.dotfiles/scripts/linear-ticket.py create` directly, producing orphan Linear issues with no PR, no `$TICKETS_DIR` brief, no local home. Doctrine: Linear is a write-only sink touched only by `/ship` (PR's reference ticket) and the `bugfinder` agent (one ticket per confirmed bug). Authorization is by inline env — the authorized call sites prefix the command with `LINEAR_TICKET_CREATE_OK=1` and pass through; any other invocation is blocked (exit 2) with a corrective message pointing back at `$TICKETS_DIR` + `/ship`. Subcommands other than `create` (e.g. `comment`, `update`) pass — that's the agent-comment path. Engages only for Bash tool calls.
 
 ## Editing rules
 

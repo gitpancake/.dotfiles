@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Thin Pocket (heypocketai) Public API client — mirrors granola.py / linear-gql.py.
+"""Thin Pocket (heypocketai) Public API client — mirrors granola.py.
 
 Auth: resolves POCKET_API_KEY from env, then ~/.claude/.env, then ~/.pi/.env.
 Bearer auth. Base: https://public.heypocketai.com/api/v1.

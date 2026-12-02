@@ -1,19 +1,19 @@
 ---
-description: Free-text problem → engineered Linear ticket (or project + children). Writes on "go".
+description: Free-text problem → engineered ticket brief under $TICKETS_DIR. Writes on "go".
 argument-hint: <free-text problem statement>
 ---
 
 # /scope $ARGUMENTS
 
-User's standard ask: "scope this out, ready for engineering." Output is a **Linear issue**
-(or, for an epic, a **Linear project + child issues**) whose description a `wt` lane can pick
-up without redoing discovery — it carries the surface area, the mirror reference, the
-gotchas. Refine the request, don't restate it.
+User's standard ask: "scope this out, ready for engineering." Output is a **brief file**
+(or, for an epic, an **epic folder with child briefs**) a `wt` lane can pick up without
+redoing discovery — it carries the surface area, the mirror reference, the gotchas. Refine
+the request, don't restate it.
 
-Linear is the source of truth (global CLAUDE.md §Ticket Lifecycle); write via the `linear`
-skill (`linear-gql.py`). This command writes to Linear only — plus the one `CONTEXT.md`
-docs-PR in §7 (a throwaway-worktree branch, never a commit on the cockpit checkout). Lanes get the brief via `linear-brief.sh` materialization at `/pickup`
-time, not from anything /scope leaves on disk.
+`$TICKETS_DIR` is the source of truth (global CLAUDE.md §Ticket Lifecycle); this command
+writes brief files there — plus the one `CONTEXT.md` docs-PR in §7 (a throwaway-worktree
+branch, never a commit on the cockpit checkout). The file a lane reads IS what /scope
+writes; there is no tracker and nothing to materialize.
 
 If `$ARGUMENTS` is empty, infer the problem from conversation context — what was just
 discussed, debugged, or decided. Summarize your interpretation in 1–2 sentences and proceed.
@@ -50,8 +50,8 @@ request traces to:
   ("oh, and it has to…") live here, not in the summary. Also sweep
   `pocket.py actions` across the topic's window: items shaped "not doing / later / v2"
   are pre-cited Limitations candidates.
-- **Slack** (`cartage-bots` skill): the originating thread. Support-originated → add the
-  Plain thread (`plain-api` skill).
+- **The originating thread**, wherever the request came in (chat, email, an issue): quote
+  the ask in the requester's own words.
 
 Distill an evidence pack:
 
@@ -66,7 +66,7 @@ Search misses and no traceable source → skip silently; §1 grills from scratch
 Never fabricate a citation — an uncited AC line is honest, a fake quote is not.
 
 PII: transcripts are raw customer conversation. The pack stays cockpit-side; only
-distilled quotes reach the Linear body, contact details (emails, phones) stripped.
+distilled quotes reach the brief, contact details (emails, phones) stripped.
 
 ## 1. Clarify before exploring — grill cadence
 
@@ -174,9 +174,9 @@ reference is `~/.claude/docs/design-principles.md` (§Design Patterns for the ca
      extract, and the brief names it now. A comment is a failure of this gate, not a fix.
    - **Layer.** Read the `## Architecture` section of the repo's root `CLAUDE.md` now and
      quote the line that places this work — never recite a layering from memory. Which
-     layer owns the logic, and what each hands the next. In cartage-agent new business
-     logic lives in a use case behind its ports; a legacy workflow is where code moves
-     from, not where new code goes.
+     layer owns the logic, and what each hands the next. Where a repo separates use cases
+     from legacy workflows, new logic goes behind the ports, and the legacy path is where
+     code moves from, not where new code goes.
    - **Deep, not shallow** (POSD §4 / §5). The new surface's public interface in ≤3 lines,
      and the decision it hides so callers stop repeating it. A wide interface over a thin
      body is the wrong cut.
@@ -202,16 +202,15 @@ Reserve the pass for decisions that survive past the PR.
 
 Apply the org's risk callouts where they fit — `~/.claude/org/<org>/preamble.md`.
 
-## 3. Name it — title, team, shape
+## 3. Name it — title, area, shape
 
 - **Title** — `Feature:`/`Fix:`/`Improvement:`/`Refactor:` prefix, action-oriented, derived
-  from the end state. Linear adds its own id — never bake one into the title.
-- **Team** — per global CLAUDE.md §Linear teams: engineering work → **ENGH**; ops → **AO**;
-  agent-behavior/config → **AOA**. Ask only if genuinely ambiguous.
-- **Shape** — single issue or epic (project + children), from §1.
-
-Branch/lane slugs derive from the title at `/pickup` time (slug rule: global CLAUDE.md) —
-/scope doesn't mint filenames.
+  from the end state. Never bake an id into the title.
+- **Area** — the `<area>/` folder under `$TICKETS_DIR/<project>/` it lands in; reuse one the
+  tree already has before inventing another. Ask only if genuinely ambiguous.
+- **Shape** — single brief or epic folder, from §1.
+- **Slug** — derived from the title per the slug rule (global CLAUDE.md): descriptors, no
+  numbers. It is the filename, and the lane's branch name follows it.
 
 ## 4. Brief — house style
 
@@ -261,15 +260,15 @@ items name who deferred it and when, so a later review finding that relitigates 
 evidence-backed dismissal instead of a judgment call. Uncited lines are fine; fake
 citations are not.
 
-**Epic** — a Linear **project** plus one child issue per story:
+**Epic** — a folder: `_epic.md` plus one `NN-<child>.md` per story:
 
-- Project description = the same template at project level: Requirement / Context /
-  Acceptance Criteria / Limitations / Size & Order (phases, issue-linked, fib estimates
-  summing to the stated time budget). Design decisions, hazards, and reversibility fold
-  into Context and Limitations — no extra sections. Exemplar: off-git `c9bdadb3cdfc`
-  (ENGH-335..343).
-- The user writes the project's Requirement and Limitations. A child's Requirement and
-  Limitations quote the part of the project's that the story delivers; no new judgment
+- `_epic.md` = the same template at epic level: Requirement / Context / Acceptance
+  Criteria / Limitations / Size & Order (phases, child-linked, fib estimates summing to the
+  stated time budget), plus the `<!-- epic-stories -->` block carrying the ordered list and
+  the dependency DAG. Design decisions, hazards, and reversibility fold into Context and
+  Limitations — no extra sections.
+- The user writes the epic's Requirement and Limitations. A child's Requirement and
+  Limitations quote the part of the epic's that the story delivers; no new judgment
   enters at child level, and a limit that only one story needs goes to the user as a
   question.
 - Children carry the deep per-story detail (same section shape as a single issue), sized to
@@ -278,10 +277,10 @@ citations are not.
   lane re-decides it.
 - **Sweep rule**: a brief whose work is "do X across N orgs / N files / N skills" with N > ~5
   is NOT a single ticket — it's an epic with children batched to one context window each
-  (proof: ENGH-863 burned 15 lane sessions, ENGH-866 burned 8, both fleet-wide sweeps that
-  exhausted context and respawned on a handoff chain). Slice by org/file batch at scope
+  (two fleet-wide sweeps shipped as single tickets burned 15 and 8 lane sessions, each
+  exhausting context and respawning on a handoff chain). Slice by org/file batch at scope
   time; never rely on the lane's respawn cap to absorb an oversized brief.
-- **Blocking relations ARE the dependency DAG** — `issueRelationCreate` per `needs` edge.
+- **The `<!-- epic-stories -->` block IS the dependency DAG** — one `needs:` edge per child.
   `/epic` reads them to pick the next story, so they must be complete before any lane spawns.
 
 ## 5. Edit, then show the draft. Stop.
@@ -294,29 +293,30 @@ Then `## Design`: every pattern named points at its force and a site count; a pa
 named because it is familiar gets cut and the shape becomes a function. Every new name
 in it is one a reader understands without a comment.
 
-Render the full draft(s) — title, team, description(s), and for an epic the story list +
-DAG. **Stop.** Wait for "go" or edits. Do not write yet.
+Render the full draft(s) — title, area, body(ies), and for an epic the story list + DAG.
+**Stop.** Wait for "go" or edits. Do not write yet.
 
-## 6. On "go": write to Linear
+## 6. On "go": write the brief
 
-Via the `linear` skill: `issueCreate` (single), or `projectCreate` + `issueCreate` per child
-+ `issueRelationCreate` per DAG edge (epic). Set state Backlog, assignee the user, labels
-per repo conventions. §0 fed the brief → also add the `evidence-grounded` label (create
-once per team if missing) so review-rounds-per-PR can be compared against uncited briefs. Bodies via `--variables-file` — never echo markdown through the shell.
-Verify `success: true` on every mutation and re-read the project/issue after save (Linear
-silently drops some markdown — tables/checkboxes — on bad input). Return:
+Write `$TICKETS_DIR/<area>/<slug>.md` (single), or the epic folder
+`$TICKETS_DIR/<area>/<epic-slug>/` with `_epic.md` + one `NN-<child>.md` per story. Every
+file gets the frontmatter from global CLAUDE.md §Shapes & template: `slug`, `area`,
+`status: open`, `shape`, and `created:` from one `date -u +%Y-%m-%dT%H:%M:%SZ` call reused
+across the batch — run the command, never compose the timestamp yourself. §0 fed the brief →
+also set `evidence: grounded`, so review rounds per PR can be compared against uncited
+briefs. Re-read each file after writing to confirm the markdown survived. Return:
 
-> `<TEAM-123>` created. Run `/pickup <TEAM-123> <base>` to start a lane.
+> `<area>/<slug>.md` written. Run `/pickup <slug> <base>` to start a lane.
 
 For an epic:
 
-> Project `<name>` + `<N>` children created. Run `/epic <project> <base>` to review
-> story order and spawn the first child lane.
+> `<area>/<epic-slug>/` written with `<N>` children. Run `/epic <epic-slug> <base>` to
+> review story order and spawn the first child lane.
 
 ## 7. Ship the glossary edit — if §2c touched `CONTEXT.md`
 
-`CONTEXT.md` is a **project-repo file**, and cartage repos gate `main` behind required
-status checks — a commit on the cockpit's local `main` can never be pushed, so it strands
+`CONTEXT.md` is a **project-repo file**, and a repo with a protected `main` rejects a
+direct push — a commit on the cockpit's local `main` strands
 as unpushable noise that lanes (branched off `origin/main`) never see and that wedges every
 `wt`/`/pickup` fast-forward. **Never commit to the cockpit's checkout.** Land the pin on
 origin via a docs-only PR from a throwaway worktree:
@@ -344,11 +344,10 @@ origin via a docs-only PR from a throwaway worktree:
   line in it is a pin that belongs in the PR. Never stage anything else.
 - The final `checkout -- CONTEXT.md` restores the cockpit tree clean (a dirty tracked file
   blocks the next fast-forward); the pin returns on the next `git pull` after the PR merges.
-- Auto-merge is enabled on both cartage repos and repo checks are docs-tolerant; if
+- Where auto-merge is enabled and repo checks are docs-tolerant, `--auto` lands it; if
   `--auto` errors, report the PR link and leave it — never bypass checks, never commit to
   `main` as a fallback.
-- This docs-only PR is exempt from `/ship`'s Linear-ticket rule — a glossary pin needs no
-  team-reference ticket.
+- This docs-only PR needs no brief of its own — a glossary pin is not a ticket.
 - No `CONTEXT.md` change this run → skip silently.
 
 ## Stop conditions

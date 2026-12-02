@@ -24,7 +24,7 @@ expectFires 0 "write tests for the new sendEmail use case, make sure the port is
 expectFires 0 "the checkout page needs a redesign, registered users only"
 expectFires 1 "why is PR 9210 failing"
 expectFires 1 "tests are failing on main"
-expectFires 1 "the wilson tests keep going red"
+expectFires 1 "the integration tests keep going red"
 expectFires 1 "ci is red on my branch"
 expectFires 1 "PR checks are failing"
 expectFires 1 "build failed again"

@@ -5,9 +5,9 @@
 set -u
 
 hook=$1
-lane=$(ls -d "$HOME"/Documents/code/cartage-agent/.claude/worktrees/*/ 2>/dev/null | head -n 1)
+cockpit=${GUARD_TEST_REPO:-$HOME/Documents/code/job-radar}
+lane=$(ls -d "$cockpit"/.claude/worktrees/*/ 2>/dev/null | head -n 1)
 lane=${lane%/}
-cockpit=$HOME/Documents/code/cartage-agent
 
 emitCase() {
   jq -nc --arg t "$1" --arg c "$2" --arg cwd "$3" --argjson bg "$4" --arg fp "$5" \
@@ -28,8 +28,6 @@ bashCommands=(
   "sleep 60"
   "sleep 5 && ls"
   "until curl x; do sleep 45; done"
-  "devin-review.sh gate https://x"
-  "devin-review.sh status x"
   "sleep 90 && gh pr view 1"
   "psql \$URL -c 'set statement_timeout=0'"
   "psql postgres://u@ep-x-pooler.us-east-2.aws.neon.tech/db -c 'SET search_path to x'"

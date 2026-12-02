@@ -6,8 +6,8 @@ Examples:
     --environment production \
     --service stan --service kelly --service dashboard \
     --copy stan:AXIOM_TOKEN \
-    --set AXIOM_DATASET=cartage-ai-employees \
-    --set AXIOM_ORG_ID=cartage-q438
+    --set AXIOM_DATASET=my-dataset \
+    --set AXIOM_ORG_ID=my-org
 
 The script uses Railway's CLI for project/environment/service discovery and
 Railway GraphQL for shared-variable upserts, because the public CLI can set

@@ -1,27 +1,26 @@
 ---
 name: to-issues
-description: 'Plan/PRD/spec → tracer-bullet vertical tickets in Linear. Trigger: convert plan/create tickets/break down work.'
+description: 'Plan/PRD/spec → tracer-bullet vertical tickets in the local ticket tree. Trigger: convert plan/create tickets/break down work.'
 ---
 
 # To Issues
 
 Break a plan into independently-grabbable tickets using vertical slices (tracer bullets),
-written to Linear (the source of truth — global CLAUDE.md §Ticket Lifecycle) via the
-`linear` skill.
+written to `$TICKETS_DIR` (the source of truth — global CLAUDE.md §Ticket Lifecycle) as
+sibling brief files.
 
 This is the *decomposition* job: take a plan that already exists (in conversation, or a
 written brief) and split it into sibling slice tickets. It is distinct from `/scope`, which
 engineers a single brief — or a whole project-epic — from free text. If the work is one
 sequenced epic, use `/scope`'s epic mode instead; `to-issues` produces a flat set of sibling
-issues on one team.
+briefs in one area.
 
 ## Process
 
 ### 1. Gather context
 
 Work from whatever plan is already in the conversation context. If the user passes a ticket
-reference (a Linear id or project name) as an argument, fetch its full description first via
-`linear-gql.py`.
+reference (a slug or epic folder name) as an argument, read that brief first.
 
 ### 2. Explore the codebase (optional)
 
@@ -44,22 +43,22 @@ fire-and-forget `/pickup <id>` lane; a HITL slice is worked interactively.
 ### 4. Confirm the breakdown
 
 Present the proposed breakdown as a numbered list — per slice: **Title**
-(`Feature:`/`Fix:`/... prefix, action-oriented), **Team** (per global CLAUDE.md §Linear
-teams), **Type** (HITL/AFK), **Blocked by**. Flag anything you're genuinely unsure about
-(granularity, dependency order, team) with your recommendation. Wait for approval before
+(`Feature:`/`Fix:`/... prefix, action-oriented), **Area** (the `<area>/` folder it lands in),
+**Type** (HITL/AFK), **Blocked by**. Flag anything you're genuinely unsure about
+(granularity, dependency order, area) with your recommendation. Wait for approval before
 writing.
 
-### 5. Create the issues in Linear
+### 5. Write the briefs
 
-For each approved slice, `issueCreate` via `linear-gql.py` (bodies through
-`--variables-file`, verify `success: true`). Create in dependency order (blockers first) so
-blocking relations can reference real issue UUIDs, then wire each "Blocked by" edge with
-`issueRelationCreate` (`type: blocks`).
+For each approved slice, write `$TICKETS_DIR/<area>/<slug>.md` with the frontmatter from
+global CLAUDE.md §Shapes & template (`status: open`, `created:` from one `date -u` call
+reused across the batch). Write in dependency order (blockers first) so each brief's
+"Blocked by" line can name real sibling slugs.
 
 Body sections: `## Requirement`, `## Context` (references the source plan it was decomposed
 from), `## Acceptance criteria` (end-to-end behaviour, not layer-by-layer implementation;
 avoid file paths / code snippets except a snippet that encodes a decision more precisely
-than prose), `## Out of scope` (name the sibling slices that cover adjacent work). The
-blocking relations carry dependency — no prose "Blocked by" section needed.
+than prose), `## Out of scope` (name the sibling slices that cover adjacent work). A one-line `Blocked by:` naming
+sibling slugs carries the dependency.
 
-Do not modify the source plan or any parent ticket. Report the created ids + URLs.
+Do not modify the source plan or any parent brief. Report the written paths.

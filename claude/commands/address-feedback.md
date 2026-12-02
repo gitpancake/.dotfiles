@@ -20,16 +20,14 @@ Take an open PR, harvest every comment, triage into actionable feedback, write a
 **Stop conditions** (report, wait):
 - PR not `OPEN` → refuse (merged/closed — nothing to push to).
 - `isCrossRepository: true` (fork PR) → refuse: "fork PR — the head branch isn't on origin, so `wt --branch` can't check it out. Check out the fork manually." 
-- No comments and no reviews → report "no feedback to address", stop. (Check **issue comments** before concluding this — the Arbiter verdict is an issue comment, not a review; see §2.)
+- No comments and no reviews → report "no feedback to address", stop. (Check **issue comments** first — a review bot often posts its whole review there, where `reviews` stays empty; see §2.)
 
 ## 2. Harvest — everything
 
-(Chuck is RETIRED 2026-08-04 — a legacy `chuck-noland[bot]` comment on an old PR is parsed like any other bot comment; never tag `@chuck-noland-cartage` or wait for him.)
-
 Collect all comment surfaces, no pre-filter (`Comment scope: everything`):
-- **Issue comments** (`comments` / `gh api repos/{owner}/{repo}/issues/<PR_NUM>/comments`) — general PR discussion **and the Arbiter verdict** (author `github-actions[bot]`, body opener `<!-- arbiter-verdict -->`, then `## ✅/⛔ Arbiter verdict: \`approve|block|needs-human\``, stamped `_On <sha> · <model>_`). Use only the LATEST verdict comment; a `block` verdict's "Blocking findings" are mandatory triage rows. (Verdict/status mechanics: `~/.claude/docs/lane-protocol.md`.)
-- **Review summaries** (`reviews[].body`) — Devin (`devin-ai-integration[bot]`, "**Devin Review** found N potential issues"), Codex, and human reviewers.
-- **Inline review comments** (`pulls/<PR_NUM>/comments`) — each with `file:line` + diff hunk + a `pull_request_review_id` linking it to its review. Devin's findings live here (marker `<!-- devin-review-comment -->`, ids prefixed `BUG_`/`SEC_`/`ANALYSIS_` — treat BUG/SEC as candidate blockers, ANALYSIS as advisory), as do Codex's and humans'. Harvest **every** one — do not sample a subset.
+- **Issue comments** (`comments` / `gh api repos/{owner}/{repo}/issues/<PR_NUM>/comments`) — general PR discussion, **and a bot's entire review when the bot works that way**: several post no GitHub Review object and no inline comments, so the whole review is one issue comment with `file:line` in prose. Match such a comment on author login + body opener, never on a section header, and use only the LATEST one per bot.
+- **Review summaries** (`reviews[].body`) — review wrapper text from human reviewers or bots that do create Review objects.
+- **Inline review comments** (`pulls/<PR_NUM>/comments`) — each with `file:line` + diff hunk + a `pull_request_review_id` linking it to its review. Human reviewers' findings live here, as do those of any bot that reviews through the Reviews API. Harvest **every** one — do not sample a subset.
 
 Tag each: author, source type, the `pull_request_review_id` it belongs to (issue comments have none), `resolved`/`outdated` state.
 
@@ -62,7 +60,7 @@ Heading: `# PR-<PR_NUM>-feedback — <pr title>`. Sections:
 - **Slices** — one slice per actionable item (group by file/layer when they overlap). Each: what changes, `file:line`, why safe to merge. No flip pattern — these are follow-up commits to an already-open PR.
 - **Open questions** — the `question`-class comments. Lane answers them in its final report, not in the PR thread.
 - **Branch + worktree** — branch = `headRefName` (existing, do not create); worktree = `<repo>/.claude/worktrees/pr-<PR_NUM>-feedback`.
-- **Done when** — every actionable item committed + pushed to the PR branch (the push itself re-triggers review — poll the `arbiter` status), questions answered in the report.
+- **Done when** — every actionable item committed + pushed to the PR branch, CI green on the final sha, questions answered in the report.
 
 The plan filename uses pseudo-ticket `PR-<PR_NUM>` so `wt` treats the slug as ticket-shaped and auto-kicks-off the autonomous loop.
 
@@ -96,6 +94,6 @@ wt --branch <headRefName> PR-<PR_NUM>-feedback
 
 Don't recurse. Continue inline:
 
-> Plan ready. Beginning autonomous feedback implementation. Commits push to the PR branch — the push re-triggers review.
+> Plan ready. Beginning autonomous feedback implementation. Commits push to the PR branch.
 
-Read the plan, implement each slice end-to-end (type-check + tests per slice, commit per logical fix), push to the PR's head branch (re-review fires on push — poll the `arbiter` status per `~/.claude/docs/lane-protocol.md`), and answer the open questions in the final report. Stop only on: fixes pushed + arbiter verdict resolved, or a genuine blocker (ambiguity not in the plan, repeated test failure on the same root cause, missing credential).
+Read the plan, implement each slice end-to-end (type-check + tests per slice, commit per logical fix), push to the PR's head branch, re-run `/code-review` on the fix diff, and answer the open questions in the final report. Stop only on: fixes pushed + CI green on the final sha (per `~/.claude/docs/lane-protocol.md`), or a genuine blocker (ambiguity not in the plan, repeated test failure on the same root cause, missing credential).
