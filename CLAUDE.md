@@ -37,7 +37,7 @@ Easy to confuse — they're different things:
 - `claude/commands/*.md` are **slash commands** typed by the user.
 - `claude/skills/*/SKILL.md` are **skills** — symlinked into `~/.claude/skills/`.
 
-The directories ARE the registry — `ls` them rather than trusting any list here (lists in this file went stale twice). A few commands/skills live only in `~/.claude/{commands,skills}/` (not this repo) — check both when inventorying. Slash commands often dispatch subagents internally, but they aren't the same registry. Agents/commands dropped 2026-05-26 after 7d of zero invocations: `database`, `fullstack`, `plan-lint`, `verifier`, `/simplify`, `/verify`, `/explain-flow`, `/ryder-docs` — don't reference or recreate them.
+The directories ARE the registry — `ls` them rather than trusting any list here (lists in this file went stale twice). A few commands/skills live only in `~/.claude/{commands,skills}/` (not this repo) — check both when inventorying. Slash commands often dispatch subagents internally, but they aren't the same registry. Agents/commands dropped 2026-05-26 after 7d of zero invocations: `database`, `fullstack`, `plan-lint`, `verifier`, `/simplify`, `/verify`, `/explain-flow` — don't reference or recreate them.
 
 ## Lane orchestration — owned by wt-lanes
 

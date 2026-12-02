@@ -27,7 +27,7 @@ if [[ -z "$real_bun" ]]; then
   exit 127
 fi
 
-# Typecheck serialization: a cartage-agent `tsc --noEmit` peaks ~5.4GB RSS,
+# Typecheck serialization: a big monorepo's `tsc --noEmit` can peak ~5.4GB RSS,
 # so two concurrent lane typechecks swap-thrash the 16GB cockpit
 # (2026-07-14: load avg 20, 3.4GB swap). Machine-wide mkdir lock (macOS has
 # no flock) serializes them; stale locks are reaped via the stored pid.

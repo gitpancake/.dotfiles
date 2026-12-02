@@ -32,8 +32,6 @@ bashCommands=(
   "psql \$URL -c 'set statement_timeout=0'"
   "psql postgres://u@ep-x-pooler.us-east-2.aws.neon.tech/db -c 'SET search_path to x'"
   "vercel env pull"
-  "node x.js agent-database-production '.set('"
-  "gcloud firestore import gs://x"
   "for i in 1 2; do gh pr checks 1; done"
 )
 

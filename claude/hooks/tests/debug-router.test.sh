@@ -29,7 +29,7 @@ expectFires 1 "ci is red on my branch"
 expectFires 1 "PR checks are failing"
 expectFires 1 "build failed again"
 expectFires 1 "bun type-check won't run"
-expectFires 1 "holland is broken"
+expectFires 1 "the deploy is broken"
 expectFires 1 "why did the nightly job crash"
 
 if (( failures > 0 )); then
