@@ -6,7 +6,7 @@ Personal dotfiles for macOS and WSL2 (Ubuntu). Symlinked into `$HOME` by `instal
 
 Most surface area is documented in subdirectory READMEs:
 
-- `README.md` — top-level: tree, lane workflow, agent board, art tooling
+- `README.md` — top-level: tree, lane workflow, agent board, slack TLDR, art tooling
 - `pi/README.md` — Pi config layout (settings, keybindings, extensions, prompts, skills, themes)
 - `claude/README.md` — Claude Code config layout (settings, hooks, agents, commands)
 - `tmux/README.md` — tmux config + status bar
@@ -23,7 +23,7 @@ This file is the project memory layer for Claude — it captures the gotchas and
 - `~/.tmux.conf`, `~/.tmux/tmux-status.sh` → `tmux/` (lane-orchestration `~/.tmux/agent-board.sh` now owned by [wt-lanes](https://github.com/gitpancake/wt-lanes))
 - `~/.claude/CLAUDE.md`, `settings.json`, `agents/`, `commands/`, `hooks/`, `scripts/`, `skills/`, `bin/` → `claude/` (some `hooks/`, `scripts/`, `bin/` entries now come from wt-lanes — both repos write into the same target dirs)
 - `~/.pi/agent/AGENTS.md`, `settings.json`, `keybindings.json`, `extensions/`, `prompts/`, `skills/`, `themes/`, `bin/` → `pi/`; private Pi runtime state stays outside git (`auth.json`, `.env.local`, `sessions/`, `npm/`, `git/`)
-- `~/.dotfiles/scripts/*` is on PATH via `.zshenv` so `git-watch`, `art` etc. resolve from any cwd
+- `~/.dotfiles/scripts/*` is on PATH via `.zshenv` so `slack-watch`, `slack-tldr` etc. resolve from any cwd
 - `~/Library/LaunchAgents/local.*.plist` → `claude/local.*.plist` (user agents)
 - focus-guard plists are **LaunchDaemons** — `install-mac.sh`/`rewire-symlinks.sh` *copy* (not symlink) `focus-guard/local.focus-*.plist` → `/Library/LaunchDaemons/` (root) and `bootstrap` them; scripts copied to `/usr/local/bin`. Editing the repo files does **not** hot-update — re-run install or `sudo rewire-symlinks.sh`.
 
@@ -33,11 +33,11 @@ This file is the project memory layer for Claude — it captures the gotchas and
 
 Easy to confuse — they're different things:
 
-- `claude/agents/*.md` are **subagents** dispatched via the Agent tool with `subagent_type: "<name>"`. Available: `backend`, `frontend`, `infra`, `bugfinder`. (Dropped 2026-05-26: `database`, `fullstack`, `plan-lint`, `verifier` — lane IS those layers; self-delegation = ctx burn. 7d data showed 0 lane invocations.)
-- `claude/commands/*.md` are **slash commands** typed by the user. Available: `/scope`, `/rescope`, `/pickup`, `/epic`, `/ship-pr`, `/address-feedback`, `/resume`, `/retrospective`, `/rebase`, `/rebase-all`, `/why-failing`. (Dropped 2026-05-26: `/simplify`, `/verify`, `/explain-flow` — 0 uses in 7d.)
-- `claude/skills/*/SKILL.md` are **skills** — symlinked into `~/.claude/skills/`. Available: `grill-with-docs`, `to-issues`, `tdd`, `diagnose`, `handoff`.
+- `claude/agents/*.md` are **subagents** dispatched via the Agent tool with `subagent_type: "<name>"`.
+- `claude/commands/*.md` are **slash commands** typed by the user.
+- `claude/skills/*/SKILL.md` are **skills** — symlinked into `~/.claude/skills/`.
 
-Slash commands often dispatch subagents internally, but they aren't the same registry.
+The directories ARE the registry — `ls` them rather than trusting any list here (lists in this file went stale twice). A few commands/skills live only in `~/.claude/{commands,skills}/` (not this repo) — check both when inventorying. Slash commands often dispatch subagents internally, but they aren't the same registry. Agents/commands dropped 2026-05-26 after 7d of zero invocations: `database`, `fullstack`, `plan-lint`, `verifier`, `/simplify`, `/verify`, `/explain-flow`, `/ryder-docs` — don't reference or recreate them.
 
 ## Lane orchestration — owned by wt-lanes
 
@@ -51,7 +51,7 @@ For lane semantics (state machine vocab, monitor pane contract), read wt-lanes' 
 
 Caps are context-based, not turn-based — `turn-cap-warn.sh` retired 2026-06-09 (fired once in 14d; lanes run 300+ assistant msgs per user turn, invisible to UserPromptSubmit). Registered hooks (see `claude/settings.json` — that list is the truth, this section just annotates it):
 
-- `lane-ctx-nudge.sh` (PostToolUse) — lane-only, non-blocking. Reads the last billed ctx from the transcript *tail* (never full-file jq); injects a handoff reminder once per tier at 260K/320K/380K (rescaled 2026-07-14 for the 400K window; was 130K/160K/190K). The first tier (260K) is phase-aware (2026-06-10): a review-only remainder means finish the loop + `lane-done.sh`, never hand off — a lane once stopped at 130K right before its review poll and stranded PR #143. Handoff = `/handoff` + wt-lanes' `lane-handoff.sh <doc>` as the lane's final tool call; the `HANDOFF:<doc>` state is what `lane-run.sh` (wt-lanes) keys on to respawn a fresh session that `/resume`s the doc — without it nothing respawns. Cockpit sessions untouched. Motivated by the 14d audit: 107 sessions peaked >150K ctx, <50% handed off, ~39% of cache-read spend bought past 150K.
+- `lane-ctx-nudge.sh` (PostToolUse) — lane-only, non-blocking. Reads the last billed ctx from the transcript *tail* (never full-file jq); injects a handoff reminder once per tier at 260K/320K/380K (rescaled 2026-07-14 for the 400K window). What to DO on a nudge (finish-vs-handoff, the `lane-handoff.sh` respawn contract) is `~/.claude/docs/lane-protocol.md`'s doctrine — this hook just fires the reminder. The first tier is phase-aware (2026-06-10): a lane once stopped at 130K right before its review poll and stranded PR #143. Cockpit sessions untouched. Motivated by the 14d audit: 107 sessions peaked >150K ctx, <50% handed off, ~39% of cache-read spend bought past 150K.
 - `clear-handoff.sh` (SessionEnd, `session_end_reason=="clear"`) — captures state on **any** `/clear` when turns ≥5 **or** ctx ≥100k. Turn count is derived from the transcript (the retired turn-cap hook was the old counter writer). Skips trivial sessions and no-ops if a handoff already exists (marker `session-<id>.handoff`). Sources `claude/hooks/_handoff-doc.sh` (`write_handoff_doc` + `effective_ctx_tokens`) for the doc format.
 
 Nothing blocks tools and nothing auto-writes a doc mid-session — nudges are ambient, `/handoff` stays deliberate, `clear-handoff` is the capture net. The old auto-recycle stack (`auto-handoff.sh`, `handoff-gate.sh`, `tool-loop-warn.sh`) stays dead.
@@ -65,8 +65,8 @@ Nothing blocks tools and nothing auto-writes a doc mid-session — nudges are am
 Lane Claudes spawned via `wt` route through `claude/bin/claude-lane` (via `$WT_CLAUDE` in zshenv). The launcher does three things vs raw `claude`:
 
 1. **`ulimit -t 1800`** — per-process CPU cap (30min). Inherited by all descendants (RLIMIT_CPU preserved across fork+exec). Counted per-process, so each `tsc --noEmit` gets its own clock — won't kill a healthy long-running session, will reap a runaway typecheck.
-2. **`PATH=~/.claude/lane-bin:$PATH`** — slots a `bun` shim ahead of the real one that wraps invocations in `timeout 300`. A large monorepo's `bun type-check` (= `tsc --noEmit`) can peak over 4 GB RSS; the shim ensures it can't outlive its lane Claude. The shim resolves the real `bun` by walking PATH and skipping its own dir, so it doesn't recurse.
-3. **`--strict-mcp-config --mcp-config ~/.claude/mcp.lane.json`** — drops **every** MCP server for lane work (config is an empty `mcpServers`). Stdio ones save ~5 node procs × 50–100 MB per lane; HTTP ones were dropped 2026-06-09 after 7d of lane transcripts showed 0 calls.
+2. **`PATH=~/.claude/lane-bin:$PATH`** — slots a `bun` shim ahead of the real one that wraps invocations in `timeout 300`. Cartage's `bun type-check` (= `tsc --noEmit`) peaks at ~4.4 GB RSS; the shim ensures it can't outlive its lane Claude. The shim resolves the real `bun` by walking PATH and skipping its own dir, so it doesn't recurse.
+3. **`--strict-mcp-config --mcp-config ~/.claude/mcp.lane.json`** — drops **every** MCP server for lane work (config is an empty `mcpServers`). Stdio ones save ~5 node procs × 50–100 MB per lane; HTTP ones (linear-server, sentry) were dropped 2026-06-09 after 7d of lane transcripts showed 0 calls — and Linear is doctrine-banned in lanes anyway (write-only via `linear-ticket.py`).
 
 Plus `hooks/lane-reaper.sh` runs at SessionEnd: if cwd is inside `.claude/worktrees/`, it SIGTERMs any `tsc/vitest/jest/playwright` proc whose own cwd lives under the lane (3s grace, then SIGKILL). Covers the orphan-after-crash case the ulimit can't catch — e.g. Claude SIGKILL'd while child build was mid-flight and reparented to launchd. macOS bash 3.2 compatible (no `mapfile`). Logs to `~/.claude/logs/lane-reaper.log`.
 
@@ -75,6 +75,10 @@ Cap is per-lane; concurrent lane count is intentionally uncapped.
 ## Worktree write guard
 
 `claude/hooks/worktree-write-guard.sh` (PreToolUse) — kills the recurring wt-lane **cwd→main leak**: a lane runs with cwd in its worktree but an Edit/Write fires with an absolute path rooted at the main checkout (or a sibling lane), so the edit lands outside the lane while the branch looks clean. Engages only for write tools (Edit/Write/NotebookEdit/MultiEdit) **and** only when cwd is a linked worktree (`git-dir != git-common-dir`). Blocks (exit 2) when the canonical target is under the main checkout but not under the current worktree — sibling worktrees caught for free. Passes relative paths, in-lane abs paths, `~/.claude/tickets` briefs, `/tmp`, and any normal main-repo session. Pure shell + one `python3 realpath` (resolves non-existent Write targets).
+
+## Linear ticket guard
+
+`claude/hooks/linear-ticket-guard.sh` (PreToolUse) — closes the **scope→Linear leak**: free-form work calling `~/.dotfiles/scripts/linear-ticket.py create` directly, producing orphan Linear issues with no PR, no `$TICKETS_DIR` brief, no local home. Doctrine: Linear is a write-only sink touched only by `/ship` (PR's reference ticket) and the `bugfinder` agent (one ticket per confirmed bug). Authorization is by inline env — the authorized call sites prefix the command with `LINEAR_TICKET_CREATE_OK=1` and pass through; any other invocation is blocked (exit 2) with a corrective message pointing back at `$TICKETS_DIR` + `/ship`. Subcommands other than `create` (e.g. `comment`, `update`) pass — that's the agent-comment path. Engages only for Bash tool calls.
 
 ## Editing rules
 
@@ -109,7 +113,6 @@ Battery is inverted (low = red).
 - Target systems: macOS (uses `pmset` for battery) and WSL2/Linux (`/sys/class/power_supply/BAT1/capacity`).
 - The zsh theme uses `add-zsh-hook precmd` to print the status bar (not `PROMPT`, to avoid cursor issues).
 - Claude statusline keys session timers by `$PPID` so multiple concurrent sessions don't clobber each other's 5h/7d counters.
-- `.zshrc` has a duplicate `brew shellenv` line (~116-118) — harmless but could be cleaned up.
 - `wt` lanes get per-lane ports `3100 + lane_index` written to `<wt>/.env.local.port`. Dev servers must read `PORT` from there, never hardcode.
 - `node_modules` is per-worktree — first action in a fresh lane is usually `bun install`.
 - ASCII art toys (`scripts/{hologram,city,ourman}.py`) are launched by the `art` zsh function, which resolves `art <name>` to `~/.local/share/art/<name>.py` (defaults to `hologram`). That dir is **hand-symlinked and installer-unmanaged** — neither `install*.sh` nor `rewire-symlinks.sh` populates it. A new toy needs a manual `ln -sf ~/.dotfiles/scripts/<name>.py ~/.local/share/art/`; without the link `art <name>` reports `Unknown art` even though the script is committed.

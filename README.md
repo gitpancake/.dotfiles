@@ -41,7 +41,7 @@ Each top-level folder has its own README with the deep dive — this tree is jus
 ├── pi/                      # Pi: settings, keybindings,
 │                            #   extensions, prompts,
 │                            #   skills, themes, bin        → pi/README.md
-├── scripts/                 # git-watch, granola review,
+├── scripts/                 # Slack TLDR, git-watch,
 │                            #   reactive art, redactor     → scripts/README.md
 ├── ghostty/                 # Ghostty config (Gruvbox Material Medium Dark)
 ├── iterm/                   # iTerm2 Gruvbox presets       → iterm/README.md

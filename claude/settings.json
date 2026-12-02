@@ -6,6 +6,17 @@
     "CLAUDE_CODE_NO_FLICKER": "1"
   },
   "permissions": {
+    "allow": [
+      "Bash"
+    ],
+    "deny": [
+      "Bash(git push --force:*)",
+      "Bash(git push -f:*)",
+      "Bash(git push origin main:*)",
+      "Bash(git push origin master:*)",
+      "Bash(git reset --hard:*)",
+      "Bash(bun run src/server/scripts/deleteDocsByOrgId*)"
+    ],
     "defaultMode": "auto"
   },
   "model": "claude-opus-5[1m]",
@@ -14,10 +25,6 @@
       {
         "matcher": "",
         "hooks": [
-          {
-            "type": "command",
-            "command": "bash ~/.claude/hooks/tmux-bell.sh"
-          },
           {
             "type": "command",
             "command": "bash ~/.claude/hooks/agent-state-waiting.sh"
@@ -80,7 +87,7 @@
           },
           {
             "type": "command",
-            "command": "bash ~/.claude/hooks/worktree-write-guard.sh"
+            "command": "bash ~/.claude/hooks/hook-dispatch.sh"
           }
         ]
       }
@@ -107,7 +114,22 @@
   "enabledPlugins": {
     "context7@claude-plugins-official": true,
     "typescript-lsp@claude-plugins-official": true,
-    "vercel@claude-plugins-official": true
+    "slack@claude-plugins-official": true,
+    "pagelove-dev@pagelove": true
+  },
+  "extraKnownMarketplaces": {
+    "notion-plugin-marketplace": {
+      "source": {
+        "source": "github",
+        "repo": "makenotion/claude-code-notion-plugin"
+      }
+    },
+    "pagelove": {
+      "source": {
+        "source": "github",
+        "repo": "pagelove/pagelove-marketplace"
+      }
+    }
   },
   "effortLevel": "high",
   "awaySummaryEnabled": false,

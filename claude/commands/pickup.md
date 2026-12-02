@@ -1,36 +1,87 @@
 ---
-description: Pickup local ticket brief — sync base, fold context, spawn wt lane.
-argument-hint: <TICKET> <BASE-BRANCH> [--fork] [extra context...]
+description: Pickup Linear ticket — materialize brief, sync base, fold context, spawn wt lane.
+argument-hint: <TICKET> [BASE-BRANCH] [--fork] [extra context...]
 ---
 
 # /pickup $ARGUMENTS
 
-Wraps `wt` for the common pickup: resolve a brief from `<TICKET>`, sync the cockpit to a base
-branch, fold in any extra context, spawn the lane. Do **not** edit project source — this
-command only prepares and spawns.
+Wraps `wt` for the common pickup: materialize the ticket's brief from Linear (source of
+truth), sync the cockpit to a base branch, fold in any extra context, spawn the lane. Do
+**not** edit project source — this command only prepares and spawns.
 
 ## 1. Parse
 
-`$ARGUMENTS` = `<TICKET> <BASE> [--fork] [context...]`:
-- **token 1** — `TICKET` (required). A ticket slug or an epic folder name — `wt` resolves
-  both. Empty → ask, stop.
-- **token 2** — `BASE` (required). Base branch to spawn off (or land onto — see §4).
-  `.` = use the cockpit's current branch as-is.
+`$ARGUMENTS` = `<TICKET> [BASE] [--fork] [context...]`:
+- **token 1** — `TICKET` (required). A Linear id (`ENGH-123` — the normal case) or the slug
+  of an already-materialized brief. Empty → ask, stop.
+- **token 2** — `BASE` (optional, default `main`). Base branch to spawn off (or land onto —
+  see §4). `.` = use the cockpit's current branch as-is. Token 2 is BASE only when it's `.`
+  or names a real branch (`git rev-parse --verify --quiet "origin/<token2>" ||
+  git show-ref --verify --quiet "refs/heads/<token2>"`); anything else means BASE was
+  omitted → `BASE=main`, and token 2 onward is context. `/pickup ENGH-600` → `BASE=main`,
+  synced to latest `origin/main` in §4.
 - **`--fork`** (optional flag, anywhere after token 2) — force fork-off mode even when BASE
   is already checked out elsewhere. See §4.
 - **rest** — `CONTEXT` (optional). Free-text notes for the lane.
 
-## 2. Locate the brief
+## 2. Materialize the brief
 
-`wt --print-brief <TICKET>` → `BRIEF`. This is the one resolver `wt` itself uses (slug →
-epic folder name) — do **not** re-implement the lookup here.
-- **Non-zero exit / no path printed** → stop. Tell the user to `/scope` it first.
-- **`basename "$BRIEF"` == `_epic.md`** → it's an epic, wrong command. Stop:
-  > Resolved to epic `<TICKET>`. Use `/epic <TICKET> <BASE>` to confirm story order +
-  > spawn the next child lane. `/pickup` is for single tickets only.
+`TICKET` is a Linear id (`^[A-Za-z]+-[0-9]+$`) — the normal case:
+```bash
+BRIEF=$(~/.dotfiles/scripts/linear-brief.sh "<TICKET>")
+```
+Fetches the issue's description over the Linear API and writes it as a local **cache** brief
+(frontmatter `linear: <TICKET>`, `source: linear`) under `$TICKETS_DIR`, printing its path.
+Idempotent (an existing materialization wins, never clobbered) — the file now lives on disk,
+so `wt` resolves it by id on the spawn call (§5) and the lane reads it on every resume. The
+brief is the Linear description verbatim; the lane plans slices from it as-is. Non-zero exit
+(id not found in Linear) → stop, report. The cache file is never the source of truth — scope
+changes go through `/rescope` (which refreshes it).
 
-  Story-order confirmation in `/epic` is the contract that keeps epic execution
-  deterministic — don't bypass it by auto-routing.
+- **`TICKET` is a bare slug** → `wt --print-brief <TICKET>` (the resolver `wt` itself uses —
+  don't re-implement). Path printed → use it, but check its `linear:` frontmatter; empty →
+  the ticket never made it to Linear — tell the user to `/scope` it, stop. Non-zero exit →
+  no such ticket anywhere; `/scope` it first, stop.
+- **The Linear issue belongs to a project being driven as an epic** (has a project + sibling
+  blocking relations) and the user seems to be working the epic → mention `/epic <project>
+  <BASE>` confirms story order; proceed here only if they explicitly want this one child.
+
+## 2.3. Staleness check — only when scope may have drifted
+
+Scope drifts in meetings between /scope and /pickup. Fetch the gate inputs in one query
+via the `linear` skill — `issue(id:){ updatedAt labels { nodes { name } } }` — and run the
+check only when the issue carries the `evidence-grounded` label OR its `updatedAt` is older
+than 5 days. Otherwise skip (the common fresh-ticket path stays one cheap Linear read).
+
+When gated in:
+
+```bash
+~/.dotfiles/scripts/pocket.py search "<ticket title key terms>" --limit 5
+```
+
+A hit whose `recordingDate` postdates the issue's `updatedAt` and plausibly touches this
+scope → surface it and ask:
+
+> `<recordingTitle>` (`<date>`) discussed this after the brief was last edited —
+> `/rescope <TICKET>` first, or proceed as scoped?
+
+Wait for the answer. Misses, older hits, or gate not met → continue silently. This check
+never edits the brief — that's `/rescope`'s job.
+
+## 2.5. Move the ticket to its started state
+
+Picking up = work starts now. Move the Linear issue (skip for a bare slug with no
+`linear:` id):
+
+```bash
+~/.dotfiles/scripts/linear-ticket.py state --id "<TICKET>" --state "<STARTED>"
+```
+
+`STARTED` by team prefix: `ENGH-*` → `Execution` (that team has no "In Progress");
+everything else → `In Progress`. Unknown name → the script dies listing the team's
+states; rerun with its started-type name. Already started → script no-ops. Any failure
+(network, key) → log one line and continue — never block the spawn on a state move.
+(`In Review` comes later: `/ship` moves the ticket when the PR opens.)
 
 ## 3. Fold in context — only if `CONTEXT` non-empty
 
@@ -78,7 +129,10 @@ git checkout "<BASE>"
 git merge --ff-only "origin/<BASE>"
 ```
 
-ff-merge fails (dirty tree / diverged) → stop, surface it. Never force.
+ff-merge fails because BASE has local-only commits (diverged, clean tree) →
+`git rebase "origin/<BASE>"` and continue; report the rebased commits in the final
+message. Rebase hits conflicts → `git rebase --abort`, stop, surface. Dirty tree →
+stop, surface. Never force-push, never discard local commits.
 
 ### Onto: skip cockpit sync
 
@@ -113,19 +167,9 @@ Report, then stop:
 
 ## Stop conditions
 
-- Missing `TICKET` / `BASE`, or brief not found — ask or report, stop.
-- Resolved to an epic (`_epic.md`) — stop, redirect to `/epic`.
-- ff-merge failure (fork-off mode) — surface, stop.
+- Missing `TICKET` — ask, stop. (Missing `BASE` is not a stop — defaults to `main`.)
+- Ticket not found in Linear (and no materialized brief for a bare slug) — report, stop and
+  point at `/scope`. A Linear id that *does* resolve is materialized in §2, not a stop.
+- Cockpit sync unrecoverable (fork-off mode): dirty tree, or rebase conflict after
+  abort — surface, stop. (Clean divergence auto-rebases, not a stop.)
 - After spawn — done. Don't follow the lane.
-
-## Example — your case
-
-```
-/pickup fix-auth-timeout feature/settings-connections | guards belong in the route layer
-```
-
-- BASE = `feature/settings-connections`, already checked out at
-  `.claude/worktrees/settings-connections/`.
-- Not in `main|master|develop|staging` + no `--fork` → **onto mode**.
-- Skip cockpit sync. Spawn `wt --branch feature/settings-connections fix-auth-timeout`.
-- Lane reuses existing worktree. Commits land on `feature/settings-connections` → its open PR gets them.

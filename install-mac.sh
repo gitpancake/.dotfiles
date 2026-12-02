@@ -77,6 +77,9 @@ echo "  Loaded Claude transcript + plan auto-prune launchd jobs"
 # Claude auto-prune launchd jobs
 mkdir -p ~/Library/LaunchAgents ~/.claude/logs
 
+# Claude auto-prune launchd jobs
+mkdir -p ~/Library/LaunchAgents ~/.claude/logs
+
 TRANSCRIPT_PLIST="$HOME/Library/LaunchAgents/local.claude-transcript-prune.plist"
 ln -sf "$DOTFILES_DIR/claude/local.claude-transcript-prune.plist" "$TRANSCRIPT_PLIST"
 launchctl unload "$TRANSCRIPT_PLIST" 2>/dev/null || true

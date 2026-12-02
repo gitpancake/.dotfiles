@@ -18,7 +18,7 @@ const counters: SessionCounters = {
 
 export default function sessionDiscipline(pi: ExtensionAPI) {
   pi.on("before_agent_start", async (event) => ({
-    systemPrompt: `${event.systemPrompt}\n\n## Pi-native session discipline\n\n- Prefer Pi prompt templates for recurring workflows: /plan, /debug, /review, /scope, /pickup, /ship, /handoff, /resume.\n- Use /tree, /fork, or /clone before risky refactors, uncertain fixes, or competing approaches. Do not start external workers by habit.\n- Use /compact when the active path is coherent and context is high. Use /handoff before strategy changes, before shipping long-running work, or around 100 tool calls.\n- If repeated tool calls fail for the same reason, stop retrying variants; minimize the failing command/API/path and state the blocker.\n- Keep final updates compact: changed files, focused test command/result, risks, and next step.\n`,
+    systemPrompt: `${event.systemPrompt}\n\n## Pi-native session discipline\n\n- Prefer Pi prompt templates for recurring workflows: /plan, /debug, /prod-debug, /review, /scope, /pickup, /ship, /handoff, /resume.\n- Use /tree, /fork, or /clone before risky refactors, uncertain fixes, or competing approaches. Do not start external workers by habit.\n- Use /compact when the active path is coherent and context is high. Use /handoff before strategy changes, before shipping long-running work, or around 100 tool calls.\n- If repeated tool calls fail for the same reason, stop retrying variants; minimize the failing command/API/path and state the blocker.\n- Keep final updates compact: changed files, focused test command/result, risks, and next step.\n`,
   }));
 
   pi.on("tool_result", async (event, ctx) => {

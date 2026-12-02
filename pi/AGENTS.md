@@ -14,7 +14,7 @@
 - Put new Pi extensions in `~/.dotfiles/pi/extensions/`, prompt templates in `~/.dotfiles/pi/prompts/`, skills in `~/.dotfiles/pi/skills/`, themes in `~/.dotfiles/pi/themes/`, helper executables in `~/.dotfiles/pi/bin/`, and global instructions/settings/keybindings in `~/.dotfiles/pi/{AGENTS.md,settings.json,keybindings.json}`.
 - Do not create durable custom Pi tooling directly under `~/.pi/agent/`; that tree is the runtime/symlink target. Exceptions are secrets, auth, sessions, npm/git package caches, and other machine-local state, which must stay out of git.
 - Project instructions live in `AGENTS.md` or `CLAUDE.md`; read the relevant one before substantive work, but translate any harness-specific instructions to Pi-native tools.
-- Use prompt templates instead of repeating large free-form rituals: `/plan`, `/debug`, `/review`, `/scope`, `/pickup`, `/ship`, `/handoff`, `/resume`.
+- Use prompt templates instead of repeating large free-form rituals: `/plan`, `/debug`, `/prod-debug`, `/review`, `/scope`, `/pickup`, `/ship`, `/handoff`, `/resume`.
 - Use `read` for file contents, `bash` for search/list/test commands, `edit` for precise changes, and `write` for new files or full rewrites.
 - For large files, search first and read with `offset`/`limit`; do not full-read big files just to find one symbol.
 - Batch exploration and edits. Avoid repeated one-off reads/greps when a single search or script can answer the question.
@@ -55,6 +55,8 @@
 ## Tickets and handoffs
 
 - Local ticket briefs live under `$PI_TICKETS_DIR` when set, otherwise `~/.pi/tickets/<project>/`. (`$TICKETS_DIR` is Claude's home, `~/.claude/tickets/<project>/` — do not write Pi briefs there.)
-- There is no external tracker in this harness: no Linear, Jira or Notion. A brief is a markdown file and nothing else. Do not look for tracker MCP tools or ticket ids.
+- Linear has no MCP in this harness. Do not look for Linear MCP tools, query Linear GraphQL directly, inspect `$LINEAR_API_KEY`, or manually discover team/label IDs.
+- Linear is a write-only sink via `~/.dotfiles/scripts/linear-ticket.py` only. Use named args; the script resolves team, state, assignee, and label names itself.
+- Create Linear tickets only from authorized workflows (`/ship` PR reference ticket, bugfinder confirmed bug) with `LINEAR_TICKET_CREATE_OK=1 ~/.dotfiles/scripts/linear-ticket.py create ...`.
 - Handoffs should be written to `~/.pi/agent/handoffs/` by default.
-- Pi skills are the source of specialized workflows. Load the matching skill before TDD, diagnosis, handoff, or converting plans to tasks.
+- Pi skills are the source of specialized workflows. Load the matching skill before TDD, diagnosis, handoff, production integration debugging, or converting plans to tasks.

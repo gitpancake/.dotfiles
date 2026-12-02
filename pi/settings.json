@@ -30,6 +30,7 @@
   },
   "enabledModels": [
     "openai-codex/gpt-5.5",
+    "trainloop/cartage/wilson-v1",
     "gpt-5.5"
   ],
   "enableSkillCommands": true,

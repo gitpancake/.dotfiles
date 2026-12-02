@@ -1,24 +1,24 @@
 ---
-description: Refine local ticket brief w/ the user's notes. Brief edit only.
+description: Refine a Linear ticket's brief w/ the user's notes. Description edit only.
 argument-hint: <ticket> [free-text adjustments]
 ---
 
 # /rescope $ARGUMENTS
 
 `$ARGUMENTS` is `<ticket> [optional adjustments]`. First whitespace-separated token = the
-ticket (a slug or an epic folder name), rest = adjustment text.
+ticket (a Linear id, or the slug of a materialized brief — read its `linear:` frontmatter),
+rest = adjustment text.
 
-Refinement is **local**. This command edits the brief on disk — the file *is* the ticket,
-there is no upstream to reconcile with.
+Refinement happens **in Linear** — the issue description *is* the brief (global CLAUDE.md
+§Ticket Lifecycle). Any local materialized file is a cache this command refreshes at the end.
 
 If only the ticket is given, show the brief then **ask** for adjustments and stop.
 
 ## 1. Locate + show
 
-`wt --print-brief <ticket>` → the brief path (the one resolver `wt` uses — do not
-re-implement the lookup).
-- **Non-zero exit / no path** → tell the user to `/scope` it first, stop.
-- **Found** → render the current frontmatter + body verbatim so the user sees what changes.
+Fetch via the `linear` skill: `issue(id:){ id title description state { name } url }`.
+- **Not found** → tell the user to `/scope` it first, stop.
+- **Found** → render title + description verbatim so the user sees what changes.
 
 ## 2. Decide depth
 
@@ -27,50 +27,58 @@ re-implement the lookup).
 
 Unsure → treat as structural.
 
+## 2.5. Evidence refresh (on request, or when /pickup's staleness check sent you here)
+
+When the user asks to refresh from meetings ("--evidence", "check the calls", or arriving
+via /pickup §2.3), pull the delta since the brief was last edited:
+
+```bash
+~/.dotfiles/scripts/pocket.py search "<ticket title key terms>" --limit 8
+~/.dotfiles/scripts/granola.py notes --since-days <days-since-updatedAt> --limit 20
+```
+
+For each relevant hit newer than the issue's `updatedAt`, extract candidate scope changes
+and present them /scope §1-style — one per Q, verbatim quote + speaker + recommended
+disposition (add to AC / add to Limitations / ignore), affirm or override. Confirmed items
+fold into §4's rewrite with inline citations per /scope's provenance rule (`(per Ben, 8/14
+call: "…")`; inferred speakers marked `(speaker inferred)`). No relevant hits → say so and
+continue with the user's adjustments alone.
+
 ## 3. Codebase exploration (only if structural)
 
-- **Mirror search** — find the structural twin file/feature; cite paths.
-- **Surface area** — top ≤8 files to start in, each with a one-line reason.
-- **Mechanism honesty** — env vars, vendor accounts, infra prereqs.
-- Vendor work → check context7 / official docs for the vendor API; cite the doc section
-  used or note "no docs found."
-- For deeper stress-testing against the project's domain model, hand off to the
-  `grill-with-docs` skill.
-
-Never invent paths/symbols/env vars. "TBD — needs investigation" beats a guess.
+Run `/scope` §2's exploration pass (mirror search, surface area ≤8 files, mechanism honesty,
+vendor docs via context7) and its §2e design pass — two sketches, pattern-or-none with the
+force named, the maintainability gate; deeper stress-testing → the `grill-with-docs` skill. Never invent
+paths/symbols/env vars — "TBD — needs investigation" beats a guess.
 
 ## 4. Compose the refined brief
 
-Rewrite the `## Context` and `## Acceptance criteria` sections of the brief. If structural,
-add or update a `## Surface area` section (Mirror / Files to start in / Gotchas). **Preserve
-`## Local notes` and everything below it verbatim** — that's lane/agent scratch.
-
-Apply your org's risk callouts where they apply — see `~/.claude/org/<org>/preamble.md` for the
-per-org checklist (LLM-cache thresholds, error-budget gates, infra-pairing rules, the project
-test command, vendor-proxy routing). Org-specific specifics live in that gitignored file.
+Rewrite the `## Context` and `## Acceptance criteria` sections of the description. If
+structural, add or update `## Surface area` (Mirror / Files to start in / Gotchas) and
+`## Design` (shape, pattern + force, rejected alternative, gate answers — per `/scope` §4).
+Apply the org's risk callouts where they apply — `~/.claude/org/<org>/preamble.md`.
 
 ## 5. Show the diff. Stop.
 
+Render a `-`/`+` diff of the changed lines (note a title change explicitly). **Stop.** Wait
+for "go" or further edits. Don't write yet.
+
+## 6. On "go": write to Linear + refresh the cache
+
+`issueUpdate` with the refined description (and `title` if changed) via the `linear` skill —
+body through `--variables-file`, verify `success: true`, re-read to confirm markdown
+survived. Then refresh any local materialization:
+
+```bash
+old=$(grep -rlE "^linear:[[:space:]]+<ID>" "${TICKETS_DIR:-$HOME/.claude/tickets}" --include='*.md' 2>/dev/null | head -1)
+[[ -n "$old" ]] && { rm "$old"; ~/.dotfiles/scripts/linear-brief.sh "<ID>"; }
 ```
-<current title>
-       ↓
-<new title>            # only if title changed
 
-DIFF:
-- <removed line>
-+ <added line>
-…
-```
-
-**Stop.** Wait for "go" or further edits. Don't write yet.
-
-## 6. On "go": write the brief
-
-Write the refined sections back to the brief file. Update the frontmatter `title:` if it
-changed. Return the file path.
+(Preserve any `## Local notes` from the old cache file by re-appending it — that's lane
+scratch, not scope.) Return the issue URL.
 
 ## 7. Stop conditions
 
 - After §1 if no adjustments given — ask once, stop.
 - After diff in §5 — wait for "go".
-- After write in §6 — done. The brief is ready for `wt <slug>` to pick up.
+- After write in §6 — done. The ticket is ready for `/pickup <id>`.
