@@ -28,7 +28,7 @@ what the CLI cannot do (cross-project listing, usage, bulk reads).
   CLI works there with no token. Lanes and scripts should export the token.
 - Never echo the token, never put it in a commit, brief, or log line.
 
-## CLI (v4.33)
+## CLI (pin 4.33.0)
 
 Project link is per directory and resolves by walking up parents, so any
 subdirectory or worktree under a linked repo inherits it. Check with
@@ -51,6 +51,71 @@ railway add                                 # new service (interactive; prefer G
 `variable set` and `variable delete` trigger a redeploy unless
 `--skip-deploys`. Batch several changes with `--skip-deploys`, then one
 `railway redeploy`.
+
+### ssh into a running container
+
+`railway ssh -s <service> "<cmd>"` executes a command in the live container. It
+is the only way into Postgres on this project (no public TCP proxy is enabled)
+and it is what the secret-rotation runbook in `flashcastr.services/CLAUDE.md`
+relies on. Nested quotes get mangled and leave `psql` waiting on stdin — base64
+the script instead:
+
+```bash
+S=$(printf '%s' 'psql -U postgres -h 127.0.0.1 -d railway -tAc "select 1"' | base64)
+railway ssh -s Postgres "echo $S | base64 -d | sh"
+```
+
+### Version choice depends on the task — the 4.33.0 pin is about `ssh` only
+
+**IaC (`railway config plan` / `apply`) needs 5.x.** The `config` subcommand
+does not exist in 4.x. Verified 2026-11-30 on **5.77.0** against project
+`job-radar`: `config plan` read `.railway/railway.ts`, reported
+`variables: unmanaged · 10 on Railway not managed`, and correctly said
+`Your Railway configuration is already up to date`. `railway config --help`
+lists `plan`, `apply`, `init`, `pull`, `migrate`, `partials`.
+
+So the two needs conflict and there is no single good version:
+
+| Task | Version |
+| --- | --- |
+| `config plan` / `apply`, and anything IaC | **5.x** (5.77.0 verified) |
+| `railway ssh` | **4.33.0** — 5.x refuses without a registered SSH key |
+
+Do not "fix" a 5.x install by downgrading unless the task is `ssh`; that
+silently removes IaC support. Check `railway --version` before concluding a
+`config` command is broken.
+
+Also on 5.x, verified same session:
+- `railway link -p <name> -e <env>` accepts the project **name**, not just the
+  id, and prints `Multiple services available — use --service <name>` as a
+  notice, not an error. The link succeeds without a service.
+- A repo is **not** linked just because `.railway/railway.ts` exists. An
+  unlinked directory fails every project-scoped command with
+  `No linked project found`, including `config plan`. Link first.
+- `railway variable list -s <svc> -k` still prints values. Pipe through
+  `sed 's/=.*/=<set>/'` when the output will be shown to anyone.
+- The workspace token in `~/.claude/.env.local` returned `Not Authorized` for
+  the GraphQL `projects` query on this date, while the cockpit's interactive
+  `railway login` session worked for everything. Prefer the interactive session
+  on the cockpit; `unset RAILWAY_API_TOKEN RAILWAY_TOKEN` first, because an
+  exported token takes precedence and fails.
+
+**Keep this CLI pinned at 4.33.0** — `npm i -g @railway/cli@4.33.0`. It installs
+into the *active* nvm Node's global bin, so removing that Node version deletes
+the CLI with it. Verified 2026-11-06, both newer and older break `ssh`:
+
+- **5.x** (tested 5.71.0) refuses `ssh` outright without a registered key:
+  `No registered SSH keys found. Register one with: railway ssh keys add`. It
+  also accepts `-s` alone, so the failure looks like a permissions problem
+  rather than a version one.
+- **Older 4.x** (tested 4.9.0) demands `-p` and `-e` whenever `-s` is passed,
+  and once satisfied the handshake is rejected anyway:
+  `Your application is not running or in a unexpected state` — for every
+  service, including a Postgres that is demonstrably healthy.
+
+Newest 4.x is 4.68.0 (untested here). Beware when picking a version: the
+registry's `versions` keys sort lexicographically, which makes 4.9.0 look like
+the newest 4.x when it is not — sort by semver components.
 
 ## GraphQL
 
@@ -121,6 +186,13 @@ and free.
 - A variable change can produce a `SKIPPED` deployment (watch patterns): the
   running container keeps its old env. Follow with `railway redeploy -s <svc>
   -y`, and treat `SKIPPED` / `REMOVED` as terminal states in any wait loop.
+- Shared (project-level) variables: read with the `variables` query and no
+  `serviceId`; write with `variableUpsert` / `variableDelete` and no
+  `serviceId` (the CLI cannot). A shared variable CANNOT resolve references to
+  a service: `${{Loki.RAILWAY_PRIVATE_DOMAIN}}` inside a shared value renders
+  empty with no error (tested 2026-09-19, got `http://:`). Shared values must
+  be literals. Always set with `skipDeploys`, then compare the rendered value
+  before redeploying anything.
 - Delete a service: `mutation { serviceDelete(id: "<serviceId>",
   environmentId: "<envId>") }` returns `true`. Irreversible; confirm first.
 

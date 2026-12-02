@@ -29,6 +29,11 @@ org/
 # Per-lane dev-server port (wt writes <wt>/.env.local.port; .local glob misses
 # it — trailing .port). Never commit lane-local runtime state.
 .env.local.port
+# OAuth client secret for gdoc-fill.py. Own Desktop-app client, since Google
+# blocks gcloud's built-in ADC client from the restricted Docs/Drive scopes.
+scripts/gdoc-fill.client.json
+scripts/gdoc-fill.sa.json
+
 # macOS noise
 .DS_Store
 
