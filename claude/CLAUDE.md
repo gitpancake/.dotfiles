@@ -8,7 +8,7 @@ Uncertain about a fact: grep source → re-read brief → re-read prompt. Ask on
 
 ## Act, Don't Offer
 
-Reversible or read-only next step → do it, then report. That covers: brief edits, log reads, status re-checks, running the script just discussed, fixing the thing just diagnosed. Never close on "Want me to…?", "Say the word", "Affirm or override", "Which one?" for those — the answer is always yes and the round trip is the cost. Confirm first only for irreversible or outward actions: prod writes, force-push, deletes, messages to customers/Slack, paid review rounds.
+Reversible or read-only next step → do it, then report. That covers: brief edits, log reads, status re-checks, running the script just discussed, fixing the thing just diagnosed. Never close on "Want me to…?", "Say the word", "Affirm or override", "Which one?" for those — the answer is always yes and the round trip is the cost. Confirm first only for irreversible or outward actions: prod writes, force-push, deletes, anything that sends a message or publishes something outside this machine.
 
 ## Tone
 
