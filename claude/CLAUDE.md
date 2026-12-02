@@ -37,7 +37,6 @@ A root cause is a claim about what the failing thing is doing right now. Earn it
 The bar is a lower defect rate, not more PRs.
 
 - **Three lanes at once.** `WT_MAX_LANES=3`. A fourth waits.
-- **I write the Requirement and the Limitations.** `/scope` grills them and fills in the rest. It never drafts those two.
 - **Reader's brief before "merge".** Six lines I could say out loud: what behaviour changes, what was deleted, who owned it, what breaks if this is wrong, how it was proven, what was not tested. Print it when I say "merge". No brief, no merge.
 - **Rip-out check.** Before deleting something another person built: name the owners (`git log --format=%an -- <paths> | sort | uniq -c`), show that live usage is zero or list who still uses it, and draft the heads-up to the owner. The message goes out before the PR does.
 - **One hat per PR.** A behaviour change and a cleanup (comment strip, rename, move) ship separately, cleanup first.
