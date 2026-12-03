@@ -172,10 +172,39 @@ and free.
 - Infra: `Postgres`. `RabbitMQ` and `RabbitMQ Web UI` deleted 2026-09-20 after
   PR #29 deployed clean (0 connections, all queues empty, no service still
   carried `RABBITMQ_URL`).
-- Observability (repo `gitpancake/flashcastr-grafana-stack`): `Grafana`
-  (`grafana.flashcastr.app`), `Prometheus`, `Loki`. Deleted 2026-09-19:
-  `Tempo`, `loki-gateway`, `prom-gateway`, `tempo-gateway`,
+- Observability: none on Railway. `Grafana`, `Prometheus`, `Loki` and their
+  volumes deleted 2026-12-03, `LOKI_URL` removed from the four pipeline
+  services, `grafana.flashcastr.app` DNS record deleted. Repo
+  `gitpancake/flashcastr-grafana-stack` is kept but not deployed. Deleted
+  2026-09-19: `Tempo`, `loki-gateway`, `prom-gateway`, `tempo-gateway`,
   `database.engine.9091`.
+- Verified 2026-12-03 on CLI 5.77.0 with the interactive session:
+  - `railway variable delete -s <svc> KEY` has no `--skip-deploys` and starts
+    no deployment. `railway redeploy -s <svc> --from-source -y` then gives a
+    real deploy that boots with the new variables (checked inside the
+    container with `railway ssh`).
+  - `railway ssh` works on 5.77.0 here; it picks up `~/.ssh/id_ed25519.pub`.
+  - `railway service delete --service <name> --environment production --yes
+    --json` deletes a service and detaches its volume. `railway volume delete
+    --volume <name> --yes --json` then soft-deletes the volume: it stays in
+    `railway volume list` with a `deletedAt` two days out.
+  - `railway usage`, `railway usage projects --project <name> [--period
+    previous] [--json]` give the bill, the estimate and per-service cost.
+    `railway metrics -s <svc> --since 7d --memory --raw --json` gives the
+    time series.
+- Built-in observability, set up 2026-12-03 (workspace is Pro: 30-day logs
+  and metrics). Monitors on the production dashboard: memory above 2.5 GB,
+  CPU above 1 vCPU, volume disk above 40 GB. `flashcastr.api.9094` has a
+  deploy healthcheck (`/health`, 120s; it listens on `PORT=8080`). Railway
+  healthchecks run at deploy time only, and it collects no app metrics. No
+  webhook notification rule exists for this project.
+- `railway api '<graphql>'` runs GraphQL on the interactive session;
+  `railway api search <term>` / `describe <Type>` inspect the schema. Monitors:
+  `observabilityDashboards(environmentId)` lists widgets,
+  `observabilityDashboardMonitorCreate(dashboardItemId, input: {config: {type:
+  threshold, threshold: {condition: above, threshold: <float>}}})` returns a
+  bare Boolean. `serviceInstanceUpdate(serviceId, environmentId, input:
+  {healthcheckPath, healthcheckTimeout})` starts no deploy.
 - `~/Documents/code/invaders/flashcastr.services` is linked to this project.
 - Service names contain dots, so a variable reference must quote the name:
   `${{"flashes.9090".PROXY_LIST}}`. Unquoted, it renders empty with no error.
