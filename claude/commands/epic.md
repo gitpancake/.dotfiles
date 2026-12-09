@@ -7,7 +7,8 @@ argument-hint: <EPIC> <BASE-BRANCH> [extra context...]
 
 Drives an epic as a sequence of single lanes.
 
-An **epic** is a folder under `$TICKETS_DIR`: `_epic.md` plus `NN-<child>.md` children
+An **epic** is a Linear parent issue with one sub-issue per story. Its working copy is a
+folder under `$TICKETS_DIR`: `_epic.md` plus `NN-<child>.md` children
 carrying per-story detail, and `_epic.md`'s `<!-- epic-stories -->` block is the
 authoritative ordered list + dependency DAG (global CLAUDE.md §Ticket Lifecycle). `/epic`
 reads that folder, confirms the next story with the user, then spawns it as a normal `wt`
@@ -37,7 +38,8 @@ resolves → report, stop, point at `/scope`.
 
 Read `_epic.md`'s `<!-- epic-stories -->` block for the ordered story list + DAG, then read
 each child's frontmatter (`status:`, `blocked-by:`) — one `grep` over the folder, not a read
-per file.
+per file. Refresh `status:` from Linear first, because a merged PR moves the issue to Done
+without touching the file: `for f in <epic-folder>/*.md; do ~/.dotfiles/scripts/linear-brief.py pull "$f"; done`.
 
 ## 3. Sync the cockpit to BASE
 
@@ -75,11 +77,11 @@ file, so the lane reads it on every resume.
 ## 6. Spawn
 
 ```bash
-sed -i '' 's/^status: .*/status: in-progress/' "<NEXT-BRIEF>"
+~/.dotfiles/scripts/linear-brief.py state "<NEXT-BRIEF>" in-progress
 wt <NEXT-SLUG>
 ```
 
-The `status:` flip is what marks the child in flight — §4's classification and the
+The state change (Linear issue and `status:` together) is what marks the child in flight — §4's classification and the
 one-story-at-a-time stop condition read it. Normal single lane off the now-current `BASE`:
 the brief drives it end-to-end through `/ship-pr`. Branch type defaults to `feature/` —
 override with `wt --type <prefix> <NEXT-SLUG>`.

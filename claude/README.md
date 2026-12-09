@@ -46,7 +46,7 @@ What `wt` produces:
 - `.claude/agent-state` seeded to `IDLE` (visible to `tmux/agent-board.sh`)
 - new tmux window running `claude-lane` with `--model $WT_MODEL` appended by wt (override with `WT_CLAUDE=…` or `WT_MODEL=…`)
 
-`wt` resolves its arg against `$TICKETS_DIR` (default `~/.claude/tickets`; zsh `chpwd` hook scopes it to `~/.claude/tickets/<project>/` inside a repo) as a filename slug or an epic folder name. That tree IS the tracker — the file a lane reads is the ticket. Brief missing → the lane asks you to `/scope` it first.
+`wt` resolves its arg against `$TICKETS_DIR` (default `~/.claude/tickets`; zsh `chpwd` hook scopes it to `~/.claude/tickets/<project>/` inside a repo) as a Linear id (`linear:` frontmatter), a filename slug or an epic folder name. Linear is the tracker; that tree holds the working copy a lane reads. Brief missing → the lane asks you to `/scope` it first.
 
 Modes:
 
@@ -62,7 +62,7 @@ Layout default = new tmux window; override `WT_LAYOUT=pane|session`. Monitor pan
 
 ## Workflow
 
-`$TICKETS_DIR` is the database. A single ticket is one markdown brief; an epic is a folder with `_epic.md` + `NN-<child>.md` children and a dependency DAG in the epic's story block. There is no external tracker.
+Linear (team `HEN`) is the database. A single ticket is one issue whose description is the brief; an epic is a parent issue with sub-issues. `$TICKETS_DIR` holds each issue's working copy — one markdown brief, or for an epic a folder with `_epic.md` + `NN-<child>.md` children and a dependency DAG in the epic's story block. `scripts/linear-brief.py` moves briefs between the two.
 
 ```
 /scope <free text>           → engineer a brief file (or an epic folder with

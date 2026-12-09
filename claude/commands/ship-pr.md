@@ -54,7 +54,11 @@ every heading present, genuinely filled in (`N/A` + one-line justification beats
 section), none replaced or renamed.** Swapping template sections for ad-hoc headings is
 what gets a PR bounced. Org-specific section notes: `~/.claude/org/<org>/preamble.md`. Depth inside the sections scales with diff size/risk.
 
-**No template in the repo** → compose: the local brief's path, `## Summary` with `### Changed` +
+**Either way, the body ends with `Closes HEN-N`** when the brief carries a `linear:` id
+(`grep -h '^linear:' "$(wt --print-brief <branch-slug>)"`). Linear's GitHub integration
+links the PR from it and moves the issue to Done on merge.
+
+**No template in the repo** → compose: the Linear issue URL, `## Summary` with `### Changed` +
 `### Preserved` (blast-radius reassurance), tests (automated + manual verification for
 non-trivial diffs). Scale depth to the diff — a platform/integration PR earns full
 test/manual-steps detail; a small fix doesn't. Derive bullets from the **cached**
@@ -77,7 +81,8 @@ soften the paragraph a reviewer most needs, and never write to talk an automated
 passing — a gate exists because someone should look.
 
 Then `gh pr create`:
-- `--title`: action-oriented, ≤70 chars, no id prefix — there is no tracker id to carry.
+- `--title`: action-oriented, ≤70 chars, no id prefix — the id rides in the body's
+  `Closes HEN-N` line.
 - `--body` from shape above via heredoc.
 - `--base` usually `main`; for `*/slice-N` branches infer parent from `git log`, confirm
   if ambiguous.
@@ -85,7 +90,7 @@ Then `gh pr create`:
   manual test from the brief's Proof not yet run — a lane runs those itself, per
   `lane-protocol.md` §Manual testing, and never writes "needs a human" in the body).
 
-Capture URL.
+Capture URL. Brief carries a `linear:` id → `~/.dotfiles/scripts/linear-brief.py state HEN-N in-review`.
 
 ## 4. Review
 

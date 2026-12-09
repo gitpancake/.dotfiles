@@ -1,21 +1,22 @@
 ---
-description: Refine a local ticket brief w/ the user's notes. Brief edit only.
+description: Refine a ticket brief w/ the user's notes, then push it to Linear. Brief edit only.
 argument-hint: <ticket> [free-text adjustments]
 ---
 
 # /rescope $ARGUMENTS
 
 `$ARGUMENTS` is `<ticket> [optional adjustments]`. First whitespace-separated token = the
-ticket (a brief slug, or an epic child's path), rest = adjustment text.
+ticket (a Linear id, a brief slug, or an epic child's path), rest = adjustment text.
 
-Refinement is **local** — the file under `$TICKETS_DIR` *is* the brief (global CLAUDE.md
-§Ticket Lifecycle). This command edits that file and nothing else.
+The Linear issue's description is the brief (global CLAUDE.md §Ticket Lifecycle). This
+command edits its working copy and pushes the result back to the issue, nothing else.
 
 If only the ticket is given, show the brief then **ask** for adjustments and stop.
 
 ## 1. Locate + show
 
-`BRIEF=$(wt --print-brief "<ticket>")`.
+`BRIEF=$(wt --print-brief "<ticket>")`, then `~/.dotfiles/scripts/linear-brief.py pull "$BRIEF"` so the edit starts from
+what Linear holds now. A `HEN-N` with no working copy yet → `pull "<ticket>"` first.
 - **Not found** → tell the user to `/scope` it first, stop.
 - **Found** → render the file verbatim so the user sees what changes.
 
@@ -66,10 +67,10 @@ for "go" or further edits. Don't write yet.
 
 Write the refined sections back into `$BRIEF` in place, preserving its frontmatter and any
 `## Local notes` (lane scratch, not scope). Re-read the file afterwards to confirm the
-markdown survived, and return its path.
+markdown survived, then `~/.dotfiles/scripts/linear-brief.py push "$BRIEF"` and return the issue URL.
 
 ## 7. Stop conditions
 
 - After §1 if no adjustments given — ask once, stop.
 - After diff in §5 — wait for "go".
-- After write in §6 — done. The ticket is ready for `/pickup <slug>`.
+- After write + push in §6 — done. The ticket is ready for `/pickup <HEN-N>`.

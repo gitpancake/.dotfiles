@@ -68,7 +68,8 @@ again.
 ## 5. On "go": write
 
 - Tickets → brief files under `$TICKETS_DIR`, house style per `/scope` §4 (same body
-  sections, `<area>/` per the existing tree, an epic folder when the findings group).
+  sections, `<area>/` per the existing tree, an epic folder when the findings group), then
+  filed as Linear issues with `~/.dotfiles/scripts/linear-brief.py file <path>...`.
   - Each description: Context quotes the finding's evidence; acceptance criteria state
     the verifiable refactoring outcome, never "improve code".
 - Full audit (including noted-not-ticketed) →

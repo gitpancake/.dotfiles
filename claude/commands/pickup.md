@@ -1,18 +1,19 @@
 ---
-description: Pickup local ticket brief — sync base, fold context, spawn wt lane.
+description: Pickup a Linear ticket — pull its brief, sync base, fold context, spawn wt lane.
 argument-hint: <TICKET> [BASE-BRANCH] [--fork] [extra context...]
 ---
 
 # /pickup $ARGUMENTS
 
-Wraps `wt` for the common pickup: resolve the ticket's brief under `$TICKETS_DIR`, sync the
+Wraps `wt` for the common pickup: pull the Linear issue into its working copy, sync the
 cockpit to a base branch, fold in any extra context, spawn the lane. Do **not** edit project
 source — this command only prepares and spawns.
 
 ## 1. Parse
 
 `$ARGUMENTS` = `<TICKET> [BASE] [--fork] [context...]`:
-- **token 1** — `TICKET` (required). A brief slug, or an epic folder name. Empty → ask, stop.
+- **token 1** — `TICKET` (required). A Linear id (`HEN-N`), a brief slug, or an epic folder
+  name. Empty → ask, stop.
 - **token 2** — `BASE` (optional, default `main`). Base branch to spawn off (or land onto —
   see §4). `.` = use the cockpit's current branch as-is. Token 2 is BASE only when it's `.`
   or names a real branch (`git rev-parse --verify --quiet "origin/<token2>" ||
@@ -26,14 +27,19 @@ source — this command only prepares and spawns.
 ## 2. Locate the brief
 
 ```bash
+~/.dotfiles/scripts/linear-brief.py pull "<TICKET>"        # only when TICKET is HEN-N
 BRIEF=$(wt --print-brief "<TICKET>")
+~/.dotfiles/scripts/linear-brief.py pull "$BRIEF"          # only when TICKET is a slug and BRIEF carries `linear:`
 ```
 
-This is the one resolver `wt` itself uses (slug → epic folder name) — don't re-implement the
-lookup. The file IS the ticket: the lane reads it on every resume and plans slices from it
-as-is.
+`pull` refreshes the working copy from the issue, and creates it when the issue was
+written in Linear and has no file yet. `wt --print-brief` is the one resolver `wt` itself
+uses (Linear id → slug → epic folder name) — don't re-implement the lookup. The lane reads
+`BRIEF` on every resume and plans slices from it as-is.
 
-- **Non-zero exit / no path printed** → no such brief; tell the user to `/scope` it, stop.
+- **Non-zero exit / no path printed** → no such ticket; tell the user to `/scope` it, stop.
+- **`BRIEF` has no `linear:` id** → it was never filed. Run `~/.dotfiles/scripts/linear-brief.py file "$BRIEF"` and
+  continue.
 - **`basename "$BRIEF"` == `_epic.md`** → it's an epic, wrong command. Stop and point at
   `/epic <TICKET> <BASE>`.
 - **The brief is a child inside an epic folder** and the user seems to be working the whole
@@ -139,6 +145,8 @@ Run via the Bash tool — opens a new tmux window w/ claude in autonomous mode.
   ```
   Reuses existing worktree of `<BASE>` (line 296 of `wt` auto-detects). Lane reads `BRIEF`,
   commits land on `<BASE>`.
+
+Then mark the ticket in flight: `~/.dotfiles/scripts/linear-brief.py state "$BRIEF" in-progress`.
 
 Report, then stop:
 

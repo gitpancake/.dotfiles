@@ -49,13 +49,21 @@ Self-describe via Agent/skills schemas — don't list. Org preamble: known org c
 
 ## Ticket Lifecycle
 
-**Source of truth: `$TICKETS_DIR`, and nothing else.** A ticket is a markdown brief on
-disk: `~/.claude/tickets/<project>/<area>/<slug>.md`, project subfolder = git repo
-basename, `$TICKETS_DIR` set per-repo by the zsh `chpwd` hook. No external tracker — no
-Linear, Jira or Notion, no ids to reconcile, nothing to post status to (retired
-2026-12-02). Status/scope/progress/"what's left" → read the tree (`ls`/`grep`/`Read`).
-User says "ticket"/"epic" → look in `$TICKETS_DIR`. A future employer's tracker gets wired
-in then, not pre-assumed now.
+**Source of truth: Linear.** A ticket is an issue on team `HEN`, in the Linear project
+named after the git repo, labelled with its area. The issue description IS the brief.
+Filing a ticket means creating that issue — a brief that exists only on disk is unfiled,
+so file it before reporting it. Status/scope/progress/"what's left" →
+`~/.dotfiles/scripts/linear-brief.py list`. User says "ticket"/"epic"/`HEN-N` → Linear.
+
+**Working copy.** A lane reads a file, so each issue has one:
+`~/.claude/tickets/<project>/<area>/<slug>.md` (`$TICKETS_DIR` = the project folder, set
+per-repo by the zsh `chpwd` hook), tied to its issue by `linear: HEN-N` frontmatter.
+`linear-brief.py` is the only bridge: `file` (brief → new issue), `pull` (issue → file),
+`push` (file → issue), `state`, `link`. Status maps `draft`=Backlog, `open`=Todo,
+`in-progress`=In Progress, `in-review`=In Review, `done`=Done, `cancelled`=Canceled.
+`/pickup` and `/epic` set In Progress, `/ship-pr` sets In Review, and the merge sets Done
+through Linear's GitHub integration (`Closes HEN-N` in the PR body). Anything the script
+lacks → the `linear` skill.
 
 **Shapes & template.** Single ticket = one brief file, and the file IS the brief:
 **Requirement** (user-facing outcome, 2-3 sentences) → **Context** (why) → **Acceptance
@@ -63,20 +71,21 @@ Criteria** (checkboxes, each a testable yes/no — never "works correctly") → 
 (out of scope, each WITH its why — kills scope creep + relitigating) → **Proof** (defined
 BEFORE work starts: Manual Tests as concrete steps/evidence, Automated Tests to be added;
 brief missing Proof → ask "what will you show to prove this works?"). Engineered `/scope`
-briefs add Surface area + Reversibility. Epic = a folder: `_epic.md` (same template at
+briefs add Surface area + Reversibility. Epic = a parent issue with one sub-issue per story; on disk a folder: `_epic.md` (same template at
 epic level, plus Size & Order and the dependency DAG in its `<!-- epic-stories -->` block)
 + `NN-<child>.md` children carrying per-story detail, each sized to one context window.
 **Prose style: Write Simply** (paulgraham.com/simply.html) — short sentences, plain words,
 decode internal shorthand in place ("a tombstone revision, so history survives"), keep
 exact technical names (paths, workflows, flags) verbatim.
 
-**Lane bridge.** `wt` reads the brief file directly — the file is the ticket, so there is
-nothing to materialize and no cache to invalidate. Scope edits go to the file (`/rescope`).
-`## Local notes` appended by lanes = lane scratch, never scope. No brief → `/scope` it.
+**Lane bridge.** `wt` reads the working copy, resolved by slug or by `HEN-N`. `/pickup`
+pulls the issue into it first, so a hand edit in Linear reaches the lane. Scope edits go
+through `/rescope`, which pushes them back. `## Local notes` appended by lanes = lane
+scratch: never scope, never pushed. No issue → `/scope` it.
 
-**Slug rule.** Applies to branch names + brief filenames: no numbers, descriptors not IDs. `pr3475-split` → `pr-token-pricing-split`. `issue-1284-fix` → `fix-auth-timeout`. Reason: IDs rot (PR# changes pre-merge, issue# meaningless out of tracker), descriptors carry meaning when grepping the tree. Exception: the epic-child ordering prefix (`NN-<child>.md`) — structural, not part of the slug.
+**Slug rule.** Applies to branch names + brief filenames: no numbers, descriptors not IDs. `pr3475-split` → `pr-token-pricing-split`. `issue-1284-fix` → `fix-auth-timeout`. Reason: IDs rot (PR# changes pre-merge, issue# meaningless out of tracker), descriptors carry meaning when grepping the tree. The Linear id lives in frontmatter and the PR body, never in a slug. Exception: the epic-child ordering prefix (`NN-<child>.md`) — structural, not part of the slug.
 
-- **Single**: `/scope` → brief at `<area>/<slug>.md` (grill-with-docs runs inside /scope, lanes do not re-grill). `/pickup <slug> <BASE> [ctx]` (or `wt <slug>`) → autonomous lane: reads brief, plans slices, opens `/tdd` for behavior-changing slices, commits per layer, `/handoff` at ~240K ctx, `/ship-pr`.
+- **Single**: `/scope` → issue `HEN-N` + brief at `<area>/<slug>.md` (grill-with-docs runs inside /scope, lanes do not re-grill). `/pickup <slug|HEN-N> <BASE> [ctx]` (or `wt <slug|HEN-N>`) → autonomous lane: reads brief, plans slices, opens `/tdd` for behavior-changing slices, commits per layer, `/handoff` at ~240K ctx, `/ship-pr`.
 - **Epic**: `/scope` → `<area>/<epic-slug>/_epic.md` + `NN-<child>.md` children + dependency DAG. `/epic <epic-slug> <BASE>` confirms the order and spawns the next unblocked child as a single lane.
 
 **Autonomous semantics.** `wt` = fire-and-forget; the lane OWNS its review loop end-to-end, and that loop is `/code-review` in the lane itself — no review bot, no `@`-tag, no commit-status gate, nothing to poll. **In a lane, or spawning one: READ `~/.claude/docs/lane-protocol.md` first** — it owns the review loop, stop conditions, and the handoff contract (`lane-done.sh` / `lane-handoff.sh` as final tool call).
@@ -90,7 +99,7 @@ and it is where lanes get killed from the cockpit. A lane's Bash tool has no
 
 ## Tool Routing: Skills First, MCP Fallback
 
-Domain covered by a local skill or script → use it FIRST; MCP is the fallback, never the first reach. Mapping: Railway → `railway` skill, LangSmith → `scripts/langsmith.py`, Backblaze B2 → `backblaze`, Wise → `wise`, name.com DNS → `namecom`, meetings/reading → `granola`/`pocket`, LinkedIn → `ordinal`, CV work → the `cv-*` commands, gcloud → CLI direct via Bash (no MCP). Skills carry the auth quirks, response-shape handling, and cost discipline the raw MCP tools lack; MCP schemas also bloat context via ToolSearch. Only fall back to `mcp__*` when the skill path genuinely fails (missing capability, hard auth error) — and say so when you do. No skill covers the domain (Playwright) → MCP fine directly.
+Domain covered by a local skill or script → use it FIRST; MCP is the fallback, never the first reach. Mapping: Railway → `railway` skill, Linear → `scripts/linear-brief.py` then the `linear` skill, LangSmith → `scripts/langsmith.py`, Backblaze B2 → `backblaze`, Wise → `wise`, name.com DNS → `namecom`, meetings/reading → `granola`/`pocket`, LinkedIn → `ordinal`, CV work → the `cv-*` commands, gcloud → CLI direct via Bash (no MCP). Skills carry the auth quirks, response-shape handling, and cost discipline the raw MCP tools lack; MCP schemas also bloat context via ToolSearch. Only fall back to `mcp__*` when the skill path genuinely fails (missing capability, hard auth error) — and say so when you do. No skill covers the domain (Playwright) → MCP fine directly.
 
 ## Shell Gotchas (zsh)
 
@@ -144,7 +153,7 @@ Cost driver = context size × agentic-loop length, NOT user turns (turn cap reti
 
 ## Briefs & PRDs
 
-Brief = the file under `$TICKETS_DIR`: context + acceptance criteria. Re-read every lane resume / loop iteration — compounds. Epic child stories sized to one context window. `## Local notes` = lane decisions, not narration — never treat as scope.
+Brief = the Linear issue's description, read by lanes from its working copy under `$TICKETS_DIR`: context + acceptance criteria. Re-read every lane resume / loop iteration — compounds. Epic child stories sized to one context window. `## Local notes` = lane decisions, not narration — never treat as scope.
 
 ## Git Workflow
 

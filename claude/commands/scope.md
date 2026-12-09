@@ -1,5 +1,5 @@
 ---
-description: Free-text problem → engineered ticket brief under $TICKETS_DIR. Writes on "go".
+description: Free-text problem → engineered ticket brief, filed as a Linear issue. Writes on "go".
 argument-hint: <free-text problem statement>
 ---
 
@@ -10,10 +10,10 @@ User's standard ask: "scope this out, ready for engineering." Output is a **brie
 redoing discovery — it carries the surface area, the mirror reference, the gotchas. Refine
 the request, don't restate it.
 
-`$TICKETS_DIR` is the source of truth (global CLAUDE.md §Ticket Lifecycle); this command
-writes brief files there — plus the one `CONTEXT.md` docs-PR in §7 (a throwaway-worktree
-branch, never a commit on the cockpit checkout). The file a lane reads IS what /scope
-writes; there is no tracker and nothing to materialize.
+Linear is the source of truth (global CLAUDE.md §Ticket Lifecycle). This command writes
+the brief's working copy under `$TICKETS_DIR` and files it as a Linear issue in the same
+step — plus the one `CONTEXT.md` docs-PR in §7 (a throwaway-worktree branch, never a
+commit on the cockpit checkout).
 
 If `$ARGUMENTS` is empty, infer the problem from conversation context — what was just
 discussed, debugged, or decided. Summarize your interpretation in 1–2 sentences and proceed.
@@ -281,13 +281,24 @@ file gets the frontmatter from global CLAUDE.md §Shapes & template: `slug`, `ar
 `status: open`, `shape`, and `created:` from one `date -u +%Y-%m-%dT%H:%M:%SZ` call reused
 across the batch — run the command, never compose the timestamp yourself. §0 fed the brief →
 also set `evidence: grounded`, so review rounds per PR can be compared against uncited
-briefs. Re-read each file after writing to confirm the markdown survived. Return:
+briefs. Re-read each file after writing to confirm the markdown survived.
 
-> `<area>/<slug>.md` written. Run `/pickup <slug> <base>` to start a lane.
+Then file every file just written, in one call:
+
+```bash
+~/.dotfiles/scripts/linear-brief.py file <path>...
+```
+
+It creates one issue per brief (project = the repo, label = the area, an epic's children
+as sub-issues of `_epic.md`'s issue) and writes `linear: HEN-N` into each frontmatter. A
+create that fails → report the error and the unfiled paths; never report a ticket as
+filed without its id. Return:
+
+> `HEN-N` filed — `<url>`. Run `/pickup HEN-N <base>` to start a lane.
 
 For an epic:
 
-> `<area>/<epic-slug>/` written with `<N>` children. Run `/epic <epic-slug> <base>` to
+> `HEN-N` filed with `<N>` sub-issues — `<url>`. Run `/epic <epic-slug> <base>` to
 > review story order and spawn the first child lane.
 
 ## 7. Ship the glossary edit — if §2c touched `CONTEXT.md`

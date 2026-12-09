@@ -8,6 +8,7 @@ User-facing helpers + terminal toys. Most are on `PATH` via `~/.dotfiles/scripts
 | --- | --- |
 | _(tix moved out)_ | `tix` now ships from github.com/gitpancake/tix — install with `pipx install tix-cli`. It's a pure reader; `status:` is a hand-driven field (`ticket-status-sync.py` was sunset 2026-06-16). |
 | _(art toys moved out)_ | The ASCII art pieces + their watcher daemons now ship from github.com/gitpancake/terminal-art (working copy: `$ART_REPO`, default `~/Documents/code/terminal-art`). Only the gitignored `*.config.local` watcher configs stay here. |
+| `linear-brief.py` | Bridge between Linear issues and the brief files lanes read: `file`, `pull`, `push`, `state`, `link`, `list`. Used by `/scope`, `/pickup`, `/epic`, `/rescope`, `/ship-pr`. |
 | `git-watch.py` | Lightweight git HEAD watcher. Writes commit feed state. Lighter cousin of terminal-art's `commit-watcher.py`. |
 | `redact_chatlogs.py` | Regex secret redactor for `~/.claude/projects/` transcripts. Run before sharing. |
 | `granola-tix-review.py` | Pull today's Granola transcripts → Opus reviews them against `~/.claude/tickets/` → interactive prompt to accept/skip new tickets, edits, redundancy calls. Learns from past decisions. |

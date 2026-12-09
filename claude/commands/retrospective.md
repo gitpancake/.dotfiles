@@ -5,7 +5,7 @@ argument-hint: <integration-name or free-text scope>
 
 # /retrospective $ARGUMENTS
 
-Data-driven retrospective on a completed feature or integration. Pulls from GitHub PRs, git commits, and the local ticket tree (`$TICKETS_DIR`, the source of truth) to build a structured retro, then writes it to disk.
+Data-driven retrospective on a completed feature or integration. Pulls from GitHub PRs, git commits, and the ticket briefs under `$TICKETS_DIR` (working copies of the Linear issues) to build a structured retro, then writes it to disk.
 
 If `$ARGUMENTS` is empty, infer from conversation context — what integration or feature was just discussed, shipped, or closed. State the inferred scope in one sentence and proceed to §1. If no context either, ask and stop.
 

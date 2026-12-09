@@ -1,13 +1,13 @@
 ---
 name: to-issues
-description: 'Plan/PRD/spec → tracer-bullet vertical tickets in the local ticket tree. Trigger: convert plan/create tickets/break down work.'
+description: 'Plan/PRD/spec → tracer-bullet vertical tickets filed in Linear. Trigger: convert plan/create tickets/break down work.'
 ---
 
 # To Issues
 
 Break a plan into independently-grabbable tickets using vertical slices (tracer bullets),
-written to `$TICKETS_DIR` (the source of truth — global CLAUDE.md §Ticket Lifecycle) as
-sibling brief files.
+filed as sibling Linear issues, each with its brief under `$TICKETS_DIR` (global CLAUDE.md
+§Ticket Lifecycle).
 
 This is the *decomposition* job: take a plan that already exists (in conversation, or a
 written brief) and split it into sibling slice tickets. It is distinct from `/scope`, which
@@ -61,4 +61,7 @@ avoid file paths / code snippets except a snippet that encodes a decision more p
 than prose), `## Out of scope` (name the sibling slices that cover adjacent work). A one-line `Blocked by:` naming
 sibling slugs carries the dependency.
 
-Do not modify the source plan or any parent brief. Report the written paths.
+Then file them in one call, `~/.dotfiles/scripts/linear-brief.py file <path>...`, which creates one Linear issue per
+brief and writes `linear: HEN-N` into each frontmatter.
+
+Do not modify the source plan or any parent brief. Report the issue ids and URLs.
