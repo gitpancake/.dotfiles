@@ -1,5 +1,5 @@
 ---
-description: Commit, push, open/update PR, and optionally trigger review.
+description: Commit, push, open/update PR, and review the diff.
 argument-hint: [PR number/URL for review-only]
 ---
 
@@ -105,23 +105,15 @@ Create PR with `gh pr create`. Title <=70 chars, action-oriented, no id prefix.
 
 ## 5. Review
 
-There is no review bot wired to this harness. Review the branch diff yourself with the
-`review` prompt before reporting, then follow the repo's own convention if it has one:
-
-- No convention: skip the review trigger and say so.
-- Repo-specific bot: inspect recent PR comments or repo docs for the exact trigger — never
-  assume a bot name. Such a bot's findings often land as a single issue comment, so read
-  `gh api repos/{owner}/{repo}/issues/<PR>/comments`, not `reviews`.
-- Human review: leave the PR ready and report the URL.
-
-Do not wait for asynchronous review results unless the user asks.
+Review the branch diff yourself with the `review` prompt before reporting. That is the
+whole review loop: no review bot, no trigger comment, nothing to poll.
 
 ## 6. Report and stop
 
 Report:
 
 - PR URL
-- Review trigger status
+- Review findings
 - Tests/checks run
 
 Do not auto-fix after shipping. If you spot a tiny issue, name the exact fix and wait for `go`.
