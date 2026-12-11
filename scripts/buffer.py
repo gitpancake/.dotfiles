@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Thin Buffer (buffer.com) GraphQL client — same passthrough shape as ordinal.py.
+"""Thin Buffer (buffer.com) GraphQL client.
 
 Auth: resolves BUFFER_API_KEY from the environment, then ~/.claude/.env, then
 ~/.pi/.env. Bearer auth. One endpoint: POST https://api.buffer.com. Keys are minted at
