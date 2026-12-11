@@ -8,7 +8,6 @@ Most surface area is documented in subdirectory READMEs:
 
 - `README.md` — top-level: tree, lane workflow, agent board, art tooling
 - `pi/README.md` — Pi config layout (settings, keybindings, extensions, prompts, skills, themes)
-- `claude/README.md` — Claude Code config layout (settings, hooks, agents, commands)
 - `tmux/README.md` — tmux config + status bar
 - `scripts/README.md` — terminal art toys + reactive matrix protocol
 
@@ -21,73 +20,35 @@ This file is the project memory layer for Claude — it captures the gotchas and
 - `~/.zshrc`, `~/.zshenv` → `zsh/.zshrc`, `zsh/.zshenv`
 - `~/.config/ghostty/config` → `ghostty/config` (primary terminal — replaced Alacritty 2026-05-27 over recurring memory-leak crashes; see alacritty/alacritty#8727)
 - `~/.tmux.conf`, `~/.tmux/tmux-status.sh` → `tmux/` (lane-orchestration `~/.tmux/agent-board.sh` now owned by [wt-lanes](https://github.com/gitpancake/wt-lanes))
-- `~/.claude/CLAUDE.md`, `settings.json`, `agents/`, `commands/`, `hooks/`, `scripts/`, `skills/`, `bin/` → `claude/` (some `hooks/`, `scripts/`, `bin/` entries now come from wt-lanes — both repos write into the same target dirs)
+- `~/.claude/*` and the Claude entries in `~/.local/bin` are **not** linked from this repo. They come from claude-config and wt-lanes (see below).
 - `~/.pi/agent/AGENTS.md`, `settings.json`, `keybindings.json`, `extensions/`, `prompts/`, `skills/`, `themes/`, `bin/` → `pi/`; private Pi runtime state stays outside git (`auth.json`, `.env.local`, `sessions/`, `npm/`, `git/`)
-- `~/.dotfiles/scripts/*` is on PATH via `.zshenv` so `git-watch`, `art` etc. resolve from any cwd
-- `~/Library/LaunchAgents/local.*.plist` → `claude/local.*.plist` (user agents)
+- `~/.dotfiles/scripts/cv-publish.py` is called by absolute path from `~/Documents/job-application`. Do not move it.
 - focus-guard plists are **LaunchDaemons** — `install-mac.sh`/`rewire-symlinks.sh` *copy* (not symlink) `focus-guard/local.focus-*.plist` → `/Library/LaunchDaemons/` (root) and `bootstrap` them; scripts copied to `/usr/local/bin`. Editing the repo files does **not** hot-update — re-run install or `sudo rewire-symlinks.sh`.
 
 `rewire-symlinks.sh` re-runs the symlinking pass alone. Use after adding a new file under a managed dir.
 
-## Claude Code: subagents vs slash commands
+## Claude Code config — owned by claude-config
 
-Easy to confuse — they're different things:
+The global `CLAUDE.md`, `settings.json`, hooks, agents, commands, skills, `claude-lane`, the statusline and the Claude helper scripts (`linear-brief.py`, `langsmith.py`, `redact_chatlogs.py` and the rest) moved to [gitpancake/claude-config](https://github.com/gitpancake/claude-config) on 2026-12-11. Install: `git clone https://github.com/gitpancake/claude-config ~/.claude-config && ~/.claude-config/install.sh` (`--launchd` adds the macOS prune agents). `_link-dotfiles.sh` calls that installer when the clone exists and prints the clone command when it does not.
 
-- `claude/agents/*.md` are **subagents** dispatched via the Agent tool with `subagent_type: "<name>"`.
-- `claude/commands/*.md` are **slash commands** typed by the user.
-- `claude/skills/*/SKILL.md` are **skills** — symlinked into `~/.claude/skills/`.
-
-The directories ARE the registry — `ls` them rather than trusting any list here (lists in this file went stale twice). A few commands/skills live only in `~/.claude/{commands,skills}/` (not this repo) — check both when inventorying. Slash commands often dispatch subagents internally, but they aren't the same registry. Agents/commands dropped 2026-05-26 after 7d of zero invocations: `database`, `fullstack`, `plan-lint`, `verifier`, `/simplify`, `/verify`, `/explain-flow` — don't reference or recreate them.
+Edit Claude config there, never here. Its README and CLAUDE.md own the hook, lane-cap and write-guard doctrine. Private facts stay in `~/.claude/local/` and `~/.claude/.env`, outside both repos.
 
 ## Lane orchestration — owned by wt-lanes
 
-Lane infrastructure (`wt`, `wt-gc`, `agent-board`, state-writer hooks, lane-watch, lane-pause, dag-parse) now lives in [gitpancake/wt-lanes](https://github.com/gitpancake/wt-lanes). Install: `git clone https://github.com/gitpancake/wt-lanes ~/.wt-lanes && ~/.wt-lanes/install.sh`. Its install.sh symlinks files into the same `~/.claude/scripts`, `~/.claude/hooks`, `~/.local/bin`, and `~/.tmux/` namespaces as the dotfiles, alongside the bits still here.
+Lane infrastructure (`wt`, `wt-gc`, `agent-board`, state-writer hooks, lane-watch, lane-pause, dag-parse) now lives in [gitpancake/wt-lanes](https://github.com/gitpancake/wt-lanes). Install: `git clone https://github.com/gitpancake/wt-lanes ~/.wt-lanes && ~/.wt-lanes/install.sh`. Its install.sh symlinks files into the same `~/.claude/scripts`, `~/.claude/hooks`, `~/.local/bin`, and `~/.tmux/` namespaces as claude-config.
 
 `ticket-status-sync.py` was sunset (2026-06-16). `status:` in `~/.claude/tickets` is now a hand-driven frontmatter field (set directly, or via tix's `d`/`x` pins) — nothing auto-derives it from worktrees/PRs anymore. The `TIX_PRELOAD_HOOK` / `WT_TICKET_SYNC` env vars are gone from `zsh/.zshenv`; tix and wt no longer rewrite `status:`.
 
 For lane semantics (state machine vocab, monitor pane contract), read wt-lanes' own README + CLAUDE.md. (Ralph loop retired 2026-06-09 — epics now run as sequential single lanes via /epic.) Don't duplicate that doctrine here.
 
-## Context-cap + handoff hooks
-
-Caps are context-based, not turn-based — `turn-cap-warn.sh` retired 2026-06-09 (fired once in 14d; lanes run 300+ assistant msgs per user turn, invisible to UserPromptSubmit). Registered hooks (see `claude/settings.json` — that list is the truth, this section just annotates it):
-
-- `lane-ctx-nudge.sh` (PostToolUse) — lane-only, non-blocking. Reads the last billed ctx from the transcript *tail* (never full-file jq); injects a handoff reminder once per tier at 260K/320K/380K (rescaled 2026-07-14 for the 400K window). What to DO on a nudge (finish-vs-handoff, the `lane-handoff.sh` respawn contract) is `~/.claude/docs/lane-protocol.md`'s doctrine — this hook just fires the reminder. The first tier is phase-aware (2026-06-10): a lane once stopped at 130K right before its review poll and stranded PR #143. Cockpit sessions untouched. Motivated by the 14d audit: 107 sessions peaked >150K ctx, <50% handed off, ~39% of cache-read spend bought past 150K.
-- `clear-handoff.sh` (SessionEnd, `session_end_reason=="clear"`) — captures state on **any** `/clear` when turns ≥5 **or** ctx ≥100k. Turn count is derived from the transcript (the retired turn-cap hook was the old counter writer). Skips trivial sessions and no-ops if a handoff already exists (marker `session-<id>.handoff`). Sources `claude/hooks/_handoff-doc.sh` (`write_handoff_doc` + `effective_ctx_tokens`) for the doc format.
-
-Nothing blocks tools and nothing auto-writes a doc mid-session — nudges are ambient, `/handoff` stays deliberate, `clear-handoff` is the capture net. The old auto-recycle stack (`auto-handoff.sh`, `handoff-gate.sh`, `tool-loop-warn.sh`) stays dead.
-
-## Debug-intent router
-
-`claude/hooks/debug-router.sh` (UserPromptSubmit) — when a prompt reads like a free-form debugging request ("why is PR #X failing", "tests failing", "broken"), emits a `systemMessage` + `additionalContext` routing to `/why-failing` (failing PR/CI) or the `diagnose` skill (local repro→fix loop). Once per session; skips prompts that already start with a slash command. Closes the adoption gap the self-audit found — 18 debug openers in 7d, `/why-failing` invoked zero times.
-
-## Lane memory caps
-
-Lane Claudes spawned via `wt` route through `claude/bin/claude-lane` (via `$WT_CLAUDE` in zshenv). The launcher does three things vs raw `claude`:
-
-1. **`ulimit -t 1800`** — per-process CPU cap (30min). Inherited by all descendants (RLIMIT_CPU preserved across fork+exec). Counted per-process, so each `tsc --noEmit` gets its own clock — won't kill a healthy long-running session, will reap a runaway typecheck.
-2. **`PATH=~/.claude/lane-bin:$PATH`** — slots a `bun` shim ahead of the real one that wraps invocations in `timeout 300`. A large monorepo's `bun type-check` (= `tsc --noEmit`) can peak over 4 GB RSS; the shim ensures it can't outlive its lane Claude. The shim resolves the real `bun` by walking PATH and skipping its own dir, so it doesn't recurse.
-3. **`--strict-mcp-config --mcp-config ~/.claude/mcp.lane.json`** — drops **every** MCP server for lane work (config is an empty `mcpServers`). Stdio ones save ~5 node procs × 50–100 MB per lane; HTTP ones were dropped 2026-06-09 after 7d of lane transcripts showed 0 calls.
-
-Plus `hooks/lane-reaper.sh` runs at SessionEnd: if cwd is inside `.claude/worktrees/`, it SIGTERMs any `tsc/vitest/jest/playwright` proc whose own cwd lives under the lane (3s grace, then SIGKILL). Covers the orphan-after-crash case the ulimit can't catch — e.g. Claude SIGKILL'd while child build was mid-flight and reparented to launchd. macOS bash 3.2 compatible (no `mapfile`). Logs to `~/.claude/logs/lane-reaper.log`.
-
-Cap is per-lane; concurrent lane count is intentionally uncapped.
-
-## Worktree write guard
-
-`claude/hooks/worktree-write-guard.sh` (PreToolUse) — kills the recurring wt-lane **cwd→main leak**: a lane runs with cwd in its worktree but an Edit/Write fires with an absolute path rooted at the main checkout (or a sibling lane), so the edit lands outside the lane while the branch looks clean. Engages only for write tools (Edit/Write/NotebookEdit/MultiEdit) **and** only when cwd is a linked worktree (`git-dir != git-common-dir`). Blocks (exit 2) when the canonical target is under the main checkout but not under the current worktree — sibling worktrees caught for free. Passes relative paths, in-lane abs paths, `~/.claude/tickets` briefs, `/tmp`, and any normal main-repo session. Pure shell + one `python3 realpath` (resolves non-existent Write targets).
-
 ## Editing rules
 
 - `zsh/*.zsh*`: `zsh -n <file>` to syntax-check after editing.
-- `claude/statusline-command.sh`: keep fast — runs on every Claude Code refresh.
 - `tmux/tmux-status.sh`: keep fast — runs every 5s (`status-interval 5`).
-- `claude/CLAUDE.md` (the global one, not this file): edits land instantly — Claude reads it at session start. No reload needed.
-- `claude/settings.json`: restart open Claude sessions after editing.
-- `claude/hooks/*.sh`: next event picks them up — no restart.
 
 ## Color thresholds (shared)
 
-`tmux/tmux-status.sh` and `claude/statusline-command.sh` use the same severity scale so the desktop reads consistently:
+`tmux/tmux-status.sh` and claude-config's `statusline-command.sh` use the same severity scale so the desktop reads consistently:
 
 | Range | Color |
 | --- | --- |
@@ -102,7 +63,6 @@ Battery is inverted (low = red).
 
 - `~/.claude/org/<org>/` is gitignored — never committed.
 - `scripts/*.config.local` files are gitignored — copy `*.config.example.json` to seed.
-- `scripts/redact_chatlogs.py` scrubs `~/.claude/projects/` transcripts before sharing.
 
 ## Known quirks
 

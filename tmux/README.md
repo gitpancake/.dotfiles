@@ -41,7 +41,7 @@ example-2 skip modal no-input   W:ambiguity        4m     78K    3115
 example-3 cleanup auth          DONE               12m    -      3104
 ```
 
-- **STATE** — `ACTIVE`, `WAITING:<code>`, `RUNNING:precheck`, `FAILED:<step>`, `DONE`, `IDLE`. Codes in `claude/agent-state-vocab.md`.
+- **STATE** — `ACTIVE`, `WAITING:<code>`, `RUNNING:precheck`, `FAILED:<step>`, `DONE`, `IDLE`. Codes in `~/.claude/agent-state-vocab.md`.
 - **AGE** — time since the lane last changed state.
 - **CTX** — live context-window tokens parsed from `~/.claude/projects/<encoded>/*.jsonl`. Cached by jsonl mtime+size so 2s ticks stay cheap.
 - **PORT** — per-lane dev-server port (`<wt>/.env.local.port`).

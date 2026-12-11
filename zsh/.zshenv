@@ -32,8 +32,8 @@ export WT_MAX_LANES=3
 # Lane Claude launcher: slim MCP set (HTTP-only), ulimit -t 1800 on the
 # process tree, and PATH-shimmed bun w/ a 5min wall-clock timeout. Caps the
 # memory leak from orphan `tsc --noEmit` (4GB+) when a lane Claude dies
-# mid-typecheck. See claude/bin/claude-lane + claude/lane-bin/bun +
-# claude/hooks/lane-reaper.sh.
+# mid-typecheck. See bin/claude-lane, lane-bin/bun and
+# hooks/lane-reaper.sh in ~/.claude-config.
 export WT_CLAUDE="$HOME/.local/bin/claude-lane"
 
 # tix pickup routing (github.com/gitpancake/tix ≥0.3.9). The `p` key spawns a

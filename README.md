@@ -35,14 +35,11 @@ Each top-level folder has its own README with the deep dive — this tree is jus
 ├── zsh/                     # zsh config, theme            → zsh/README.md
 ├── tmux/                    # tmux config, status bar,
 │                            #   parallel-lane agent board  → tmux/README.md
-├── claude/                  # Claude Code: settings, hooks,
-│                            #   agents, commands, skills,
-│                            #   wt lanes, cost             → claude/README.md
 ├── pi/                      # Pi: settings, keybindings,
 │                            #   extensions, prompts,
 │                            #   skills, themes, bin        → pi/README.md
-├── scripts/                 # git-watch, granola review,
-│                            #   reactive art, redactor     → scripts/README.md
+├── scripts/                 # CV publish, Google Doc
+│                            #   render, art toy            → scripts/README.md
 ├── ghostty/                 # Ghostty config (Gruvbox Material Medium Dark)
 ├── iterm/                   # iTerm2 Gruvbox presets       → iterm/README.md
 ├── vim/                     # minimal .vimrc (gruvbox)     →  (file is the doc)
@@ -55,15 +52,13 @@ Each top-level folder has its own README with the deep dive — this tree is jus
 
 ## Cross-cutting concepts
 
-**Symlinks, not copies.** Almost everything is `ln -sf`'d into `$HOME`. Edit the file in this repo, the change is live. Exception: the `claude/local.*.plist` files are *generated* into `~/Library/LaunchAgents/` with `DOTFILES_DIR_PLACEHOLDER` substituted — re-run `rewire-symlinks.sh` after editing those.
+**Symlinks, not copies.** Almost everything is `ln -sf`'d into `$HOME`. Edit the file in this repo, the change is live.
 
 **Private state lives outside the repo.** `~/.claude/org/<org>/`, `~/.pi/agent/auth.json`, `~/.pi/agent/.env.local`, `~/.pi/agent/sessions/`, `~/.zshenv.local`, `scripts/*.config.local` — all gitignored or system-side only. `.gitignore` is the source of truth for what stays out.
 
-**Lane workflow.** Parallel Claude lanes spawn via `wt <slug>` (claude/bin/wt). Each lane is fire-and-forget through to a PR. The `tmux/agent-board.sh` pane is the visible contract — one row per lane, color-coded by state. Full details in `claude/README.md`.
+**Claude Code config lives in its own repo.** Settings, hooks, agents, commands, skills, the statusline and the helper scripts are in [claude-config](https://github.com/gitpancake/claude-config), cloned to `~/.claude-config`. `_link-dotfiles.sh` runs its `install.sh` when the clone exists. The macOS LaunchAgents that prune old transcripts and plans come from `~/.claude-config/install.sh --launchd`.
 
-**Cost discipline.** Two layers (statusline, post-mortem `transcript-costs.sh`) keep heavy Opus usage from silently draining Max-plan buckets. See `claude/README.md`.
-
-**Secret redaction.** `scripts/redact_chatlogs.py` scrubs `~/.claude/projects/` transcripts of common secret patterns. Run before sharing.
+**Lane workflow.** Parallel Claude lanes spawn via `wt <slug>`, which ships from [wt-lanes](https://github.com/gitpancake/wt-lanes). Each lane is fire-and-forget through to a PR. The agent board pane is the visible contract — one row per lane, color-coded by state. Full details in the wt-lanes README.
 
 ## Dependencies
 
@@ -72,5 +67,6 @@ Each top-level folder has its own README with the deep dive — this tree is jus
 - [jq](https://jqlang.org/) — required by statusline + cost + warn hooks
 - [tmux](https://github.com/tmux/tmux), [zoxide](https://github.com/ajeetdsouza/zoxide), [fzf](https://github.com/junegunn/fzf), [glow](https://github.com/charmbracelet/glow)
 - [`tix`](https://github.com/gitpancake/tix) — ticket explorer. `pipx install tix-cli`. Pure reader; `status:` is hand-driven (set directly or via tix's `d`/`x` pins) since `ticket-status-sync` was sunset.
+- [`claude-config`](https://github.com/gitpancake/claude-config) — Claude Code config. `git clone https://github.com/gitpancake/claude-config ~/.claude-config && ~/.claude-config/install.sh` (add `--launchd` on macOS for the prune jobs).
 - [`wt-lanes`](https://github.com/gitpancake/wt-lanes) — parallel-lane infrastructure. `git clone https://github.com/gitpancake/wt-lanes ~/.wt-lanes && ~/.wt-lanes/install.sh`. Provides `wt`, `wt-gc`, `agent-board`, lane hooks.
 - Python 3 stdlib (`curses`) — terminal toys

@@ -6,30 +6,6 @@ DOTFILES_DIR="$HOME/.dotfiles"
 source "$DOTFILES_DIR/_link-dotfiles.sh"
 echo "  symlinks: OK"
 
-# LaunchAgents
-TRANSCRIPT_PLIST="$HOME/Library/LaunchAgents/local.claude-transcript-prune.plist"
-rm -f "$TRANSCRIPT_PLIST"
-sed "s|DOTFILES_DIR_PLACEHOLDER|$DOTFILES_DIR|g" \
-  "$DOTFILES_DIR/claude/local.claude-transcript-prune.plist" > "$TRANSCRIPT_PLIST"
-launchctl unload "$TRANSCRIPT_PLIST" 2>/dev/null || true
-launchctl load -w "$TRANSCRIPT_PLIST"
-
-PLAN_PLIST="$HOME/Library/LaunchAgents/local.claude-plan-prune.plist"
-rm -f "$PLAN_PLIST"
-sed "s|DOTFILES_DIR_PLACEHOLDER|$DOTFILES_DIR|g" \
-  "$DOTFILES_DIR/claude/local.claude-plan-prune.plist" > "$PLAN_PLIST"
-launchctl unload "$PLAN_PLIST" 2>/dev/null || true
-launchctl load -w "$PLAN_PLIST"
-
-WT_GC_PLIST="$HOME/Library/LaunchAgents/local.claude-wt-gc.plist"
-rm -f "$WT_GC_PLIST"
-sed "s|DOTFILES_DIR_PLACEHOLDER|$DOTFILES_DIR|g" \
-  "$DOTFILES_DIR/claude/local.claude-wt-gc.plist" > "$WT_GC_PLIST"
-launchctl unload "$WT_GC_PLIST" 2>/dev/null || true
-launchctl load -w "$WT_GC_PLIST"
-
-echo "  launchd: OK"
-
 # Focus Guard — scripts live in /usr/local/bin (root-owned, not symlinked),
 # daemons in /Library/LaunchDaemons. Re-copy + re-bootstrap so edits in the
 # repo actually take effect. Needs sudo; skip cleanly if unavailable.
