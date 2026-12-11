@@ -54,48 +54,6 @@ else
 fi
 echo "  Linked Ghostty config (via _link-dotfiles.sh)"
 
-# Claude auto-prune launchd jobs
-mkdir -p ~/Library/LaunchAgents ~/.claude/logs
-
-TRANSCRIPT_PLIST="$HOME/Library/LaunchAgents/local.claude-transcript-prune.plist"
-rm -f "$TRANSCRIPT_PLIST"
-sed "s|DOTFILES_DIR_PLACEHOLDER|$DOTFILES_DIR|g" \
-  "$DOTFILES_DIR/claude/local.claude-transcript-prune.plist" > "$TRANSCRIPT_PLIST"
-launchctl unload "$TRANSCRIPT_PLIST" 2>/dev/null || true
-launchctl load -w "$TRANSCRIPT_PLIST"
-
-PLAN_PLIST="$HOME/Library/LaunchAgents/local.claude-plan-prune.plist"
-# Generate (not symlink) — LaunchAgent execve() doesn't expand $HOME in ProgramArguments
-rm -f "$PLAN_PLIST"
-sed "s|DOTFILES_DIR_PLACEHOLDER|$DOTFILES_DIR|g" \
-  "$DOTFILES_DIR/claude/local.claude-plan-prune.plist" > "$PLAN_PLIST"
-launchctl unload "$PLAN_PLIST" 2>/dev/null || true
-launchctl load -w "$PLAN_PLIST"
-
-echo "  Loaded Claude transcript + plan auto-prune launchd jobs"
-
-# Claude auto-prune launchd jobs
-mkdir -p ~/Library/LaunchAgents ~/.claude/logs
-
-# Claude auto-prune launchd jobs
-mkdir -p ~/Library/LaunchAgents ~/.claude/logs
-
-TRANSCRIPT_PLIST="$HOME/Library/LaunchAgents/local.claude-transcript-prune.plist"
-ln -sf "$DOTFILES_DIR/claude/local.claude-transcript-prune.plist" "$TRANSCRIPT_PLIST"
-launchctl unload "$TRANSCRIPT_PLIST" 2>/dev/null || true
-launchctl load -w "$TRANSCRIPT_PLIST"
-
-PLAN_PLIST="$HOME/Library/LaunchAgents/local.claude-plan-prune.plist"
-chmod +x "$DOTFILES_DIR/claude/scripts/prune-plans.sh"
-# Generate (not symlink) — LaunchAgent execve() doesn't expand $HOME in ProgramArguments
-rm -f "$PLAN_PLIST"
-sed "s|DOTFILES_DIR_PLACEHOLDER|$DOTFILES_DIR|g" \
-  "$DOTFILES_DIR/claude/local.claude-plan-prune.plist" > "$PLAN_PLIST"
-launchctl unload "$PLAN_PLIST" 2>/dev/null || true
-launchctl load -w "$PLAN_PLIST"
-
-echo "  Loaded Claude transcript + plan auto-prune launchd jobs"
-
 # Focus Guard (requires sudo for /usr/local/bin and /Library/LaunchDaemons)
 if command -v sudo &>/dev/null; then
   # Dependencies

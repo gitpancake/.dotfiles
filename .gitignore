@@ -1,5 +1,5 @@
 # Claude Code runtime state — PIDs, session files, agent state.
-# Not the same as claude/ (no dot) which is intentionally tracked config.
+# The tracked Claude config lives in ~/.claude-config, not in this repo.
 .claude/
 
 # Pi runtime state — auth, sessions, package caches, Paperclip company state.
@@ -43,6 +43,3 @@ scripts/gdoc-fill.sa.json
 # Python bytecode cache
 __pycache__/
 *.pyc
-
-# Private marketing skill — brand assets + company copy, never committed.
-claude/skills/linkedin-card/
