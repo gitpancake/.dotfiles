@@ -54,10 +54,11 @@ _update_tmux_pane_title() {
 add-zsh-hook precmd _update_tmux_pane_title
 
 _tix_tickets_dir() {
-  local root base
-  root=$(git rev-parse --show-toplevel 2>/dev/null) \
+  local gitCommonDir base
+  gitCommonDir=$(git rev-parse --path-format=absolute --git-common-dir 2>/dev/null) \
     || { unset TICKETS_DIR PI_TICKETS_DIR TIX_EXTRA_TICKETS_DIRS; return; }
-  base=${root:t}
+  base=${gitCommonDir:h:t}
+  base=${base#.}
   export TICKETS_DIR="$HOME/.claude/tickets/$base"        # claude (cdsp) /scope home
   export PI_TICKETS_DIR="$HOME/.pi/tickets/$base"          # pi /scope home
   export TIX_EXTRA_TICKETS_DIRS="$HOME/.pi/tickets/$base"  # tix reads both homes
