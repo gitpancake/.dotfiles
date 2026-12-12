@@ -7,7 +7,6 @@ Personal dotfiles for macOS and WSL2 (Ubuntu). Symlinked into `$HOME` by `instal
 Most surface area is documented in subdirectory READMEs:
 
 - `README.md` — top-level: tree, lane workflow, agent board, art tooling
-- `pi/README.md` — Pi config layout (settings, keybindings, extensions, prompts, skills, themes)
 - `tmux/README.md` — tmux config + status bar
 - `scripts/README.md` — terminal art toys + reactive matrix protocol
 
@@ -21,7 +20,7 @@ This file is the project memory layer for Claude — it captures the gotchas and
 - `~/.config/ghostty/config` → `ghostty/config` (primary terminal — replaced Alacritty 2026-05-27 over recurring memory-leak crashes; see alacritty/alacritty#8727)
 - `~/.tmux.conf`, `~/.tmux/tmux-status.sh` → `tmux/` (lane-orchestration `~/.tmux/agent-board.sh` now owned by [wt-lanes](https://github.com/gitpancake/wt-lanes))
 - `~/.claude/*` and the Claude entries in `~/.local/bin` are **not** linked from this repo. They come from claude-config and wt-lanes (see below).
-- `~/.pi/agent/AGENTS.md`, `settings.json`, `keybindings.json`, `extensions/`, `prompts/`, `skills/`, `themes/`, `bin/` → `pi/`; private Pi runtime state stays outside git (`auth.json`, `.env.local`, `sessions/`, `npm/`, `git/`)
+- `~/.pi/agent/*` is **not** linked from this repo. It comes from `~/.pye` (private repo `gitpancake/pye`); `_link-dotfiles.sh` calls `~/.pye/install.sh` when the clone exists.
 - `~/.dotfiles/scripts/cv-publish.py` is called by absolute path from outside this repo. Do not move it. It needs `CV_DOC_ID` and `CV_MASTER`, exported in `~/.zshenv.local`.
 - focus-guard plists are **LaunchDaemons** — `install-mac.sh`/`rewire-symlinks.sh` *copy* (not symlink) `focus-guard/local.focus-*.plist` → `/Library/LaunchDaemons/` (root) and `bootstrap` them; scripts copied to `/usr/local/bin`. Editing the repo files does **not** hot-update — re-run install or `sudo rewire-symlinks.sh`.
 
