@@ -1,6 +1,8 @@
 # Claude Code runtime state — PIDs, session files, agent state.
 # The tracked Claude config lives in ~/.claude-config, not in this repo.
 .claude/
+# Anything still sitting in the old claude/ folder (a private skill) stays out.
+/claude/
 
 # Pi runtime state — auth, sessions, package caches, Paperclip company state.
 # Not the same as pi/ (no dot) which is intentionally tracked config.

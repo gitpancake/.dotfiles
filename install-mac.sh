@@ -16,7 +16,7 @@ else
   echo "  Homebrew: already installed"
 fi
 
-for pkg in tmux zoxide fzf glow; do
+for pkg in tmux zoxide fzf glow jq; do
   if ! command -v "$pkg" &>/dev/null; then
     echo "  Installing $pkg..."
     brew install "$pkg"

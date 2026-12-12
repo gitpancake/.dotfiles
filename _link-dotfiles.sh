@@ -10,10 +10,23 @@ mkdir -p ~/.oh-my-zsh/custom/themes
 ln -sf "$DOTFILES_DIR/zsh/robbyrussell-bar.zsh-theme" ~/.oh-my-zsh/custom/themes/robbyrussell-bar.zsh-theme
 
 # Claude Code (github.com/gitpancake/claude-config)
-if [[ -f "$HOME/.claude-config/install.sh" ]]; then
-  bash "$HOME/.claude-config/install.sh"
+claudeConfigInstaller="$HOME/.claude-config/install.sh"
+claudeLaunchdFlag=""
+if [[ "$(uname)" == "Darwin" ]]; then
+  claudeLaunchdFlag="--launchd"
+fi
+if [[ $EUID -eq 0 ]]; then
+  echo "  claude: skipped under sudo, so ~/.claude stays owned by you. Run rewire-symlinks.sh without sudo to refresh it."
+elif [[ -f "$claudeConfigInstaller" ]]; then
+  bash "$claudeConfigInstaller" $claudeLaunchdFlag \
+    || echo "  claude: INSTALL FAILED (see above). Fix it and re-run $claudeConfigInstaller. The dotfiles install continues."
 else
   echo "  claude: skipped. git clone https://github.com/gitpancake/claude-config ~/.claude-config && ~/.claude-config/install.sh"
+  for claudeLink in "$HOME/.claude/settings.json" "$HOME/.claude/CLAUDE.md" "$HOME/.local/bin/claude-lane"; do
+    if [[ -L "$claudeLink" && ! -e "$claudeLink" ]]; then
+      echo "  claude: WARNING $claudeLink is a broken link. Claude Code has no working config until claude-config is installed."
+    fi
+  done
 fi
 
 # Pi

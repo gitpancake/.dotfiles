@@ -56,7 +56,7 @@ Each top-level folder has its own README with the deep dive — this tree is jus
 
 **Private state lives outside the repo.** `~/.claude/org/<org>/`, `~/.pi/agent/auth.json`, `~/.pi/agent/.env.local`, `~/.pi/agent/sessions/`, `~/.zshenv.local`, `scripts/*.config.local` — all gitignored or system-side only. `.gitignore` is the source of truth for what stays out.
 
-**Claude Code config lives in its own repo.** Settings, hooks, agents, commands, skills, the statusline and the helper scripts are in [claude-config](https://github.com/gitpancake/claude-config), cloned to `~/.claude-config`. `_link-dotfiles.sh` runs its `install.sh` when the clone exists. The macOS LaunchAgents that prune old transcripts and plans come from `~/.claude-config/install.sh --launchd`.
+**Claude Code config lives in its own repo.** Settings, hooks, agents, commands, skills, the statusline and the helper scripts are in [claude-config](https://github.com/gitpancake/claude-config), cloned to `~/.claude-config`. `_link-dotfiles.sh` runs its `install.sh` when the clone exists, with `--launchd` on macOS so the LaunchAgents that prune old transcripts and plans are loaded too. It skips that step under `sudo`, and a failure there does not stop the rest of the install.
 
 **Lane workflow.** Parallel Claude lanes spawn via `wt <slug>`, which ships from [wt-lanes](https://github.com/gitpancake/wt-lanes). Each lane is fire-and-forget through to a PR. The agent board pane is the visible contract — one row per lane, color-coded by state. Full details in the wt-lanes README.
 
