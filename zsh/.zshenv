@@ -29,11 +29,11 @@ export WT_MODEL=claude-sonnet-5-5
 # memory backstop; this is the attention cap. Override per spawn: WT_MAX_LANES=N wt …
 export WT_MAX_LANES=3
 
-# Lane Claude launcher: slim MCP set (HTTP-only), ulimit -t 1800 on the
-# process tree, and PATH-shimmed bun w/ a 5min wall-clock timeout. Caps the
-# memory leak from orphan `tsc --noEmit` (4GB+) when a lane Claude dies
-# mid-typecheck. See bin/claude-lane, lane-bin/bun and
-# hooks/lane-reaper.sh in ~/.claude-config.
+# Lane Claude launcher: ulimit -t 1800 on the process tree, and PATH-shimmed
+# bun w/ a 5min wall-clock timeout. Caps the memory leak from orphan
+# `tsc --noEmit` (4GB+) when a lane Claude dies mid-typecheck. See
+# bin/claude-lane and lane-bin/bun in ~/.claude-config; hooks/lane-reaper.sh
+# lives in ~/.wt-lanes.
 export WT_CLAUDE="$HOME/.local/bin/claude-lane"
 
 # tix pickup routing (github.com/gitpancake/tix ≥0.3.9). The `p` key spawns a
