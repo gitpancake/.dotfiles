@@ -1,0 +1,47 @@
+# Claude Code runtime state — PIDs, session files, agent state.
+# The tracked Claude config lives in ~/.claude-config, not in this repo.
+.claude/
+# Anything still sitting in the old claude/ folder (a private skill) stays out.
+/claude/
+
+# Pi runtime state — auth, sessions, package caches, Paperclip company state.
+# Not the same as pi/ (no dot) which is intentionally tracked config.
+.pi/
+pi/.env*
+pi/auth.json
+pi/sessions/
+pi/npm/
+pi/git/
+pi/paperclips/
+pi/bin/fd
+
+# Defense-in-depth: never track agent transcripts or session data.
+# Live transcripts live in ~/.claude/projects/ and ~/.pi/agent/sessions/
+# outside this repo, but in case anyone ever symlinks or copies one in,
+# these patterns block commits.
+*.jsonl
+projects/
+sessions/
+tool-results/
+# Org context — private per-org engineering standards, never committed.
+org/
+# Machine-local secrets / overrides. The canonical file lives at ~/.zshenv.local
+# outside this repo, but this catches any *.local file dropped inside.
+*.local
+# Per-lane dev-server port (wt writes <wt>/.env.local.port; .local glob misses
+# it — trailing .port). Never commit lane-local runtime state.
+.env.local.port
+# OAuth client secret for gdoc-fill.py. Own Desktop-app client, since Google
+# blocks gcloud's built-in ADC client from the restricted Docs/Drive scopes.
+scripts/gdoc-fill.client.json
+scripts/gdoc-fill.sa.json
+
+# macOS noise
+.DS_Store
+
+# Caveman compress backup
+*.original.md
+
+# Python bytecode cache
+__pycache__/
+*.pyc
