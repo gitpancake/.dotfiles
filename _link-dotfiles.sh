@@ -38,6 +38,11 @@ elif [[ -f "$pyeInstaller" ]]; then
     || echo "  pye: INSTALL FAILED (see above). Fix it and re-run $pyeInstaller. The dotfiles install continues."
 else
   echo "  pye: skipped. git clone git@github.com:gitpancake/pye.git ~/.pye && ~/.pye/install.sh"
+  for pyeLink in "$HOME/.pi/agent/settings.json" "$HOME/.pi/agent/AGENTS.md"; do
+    if [[ -L "$pyeLink" && ! -e "$pyeLink" ]]; then
+      echo "  pye: WARNING $pyeLink is a broken link. Pi has no working config until pye is installed."
+    fi
+  done
 fi
 
 # tmux
