@@ -29,36 +29,21 @@ else
   done
 fi
 
-# Pi
-mkdir -p ~/.pi/agent ~/.pi/agent/bin ~/.pi/agent/extensions ~/.pi/agent/prompts ~/.pi/agent/skills ~/.pi/agent/themes
-ln -sf "$DOTFILES_DIR/pi/AGENTS.md" ~/.pi/agent/AGENTS.md
-ln -sf "$DOTFILES_DIR/pi/settings.json" ~/.pi/agent/settings.json
-ln -sf "$DOTFILES_DIR/pi/models.json" ~/.pi/agent/models.json
-ln -sf "$DOTFILES_DIR/pi/keybindings.json" ~/.pi/agent/keybindings.json
-for f in "$DOTFILES_DIR/pi/extensions/"*.ts "$DOTFILES_DIR/pi/extensions/"*.js; do
-  [ -e "$f" ] || continue
-  ln -sf "$f" ~/.pi/agent/extensions/"$(basename "$f")"
-done
-for f in "$DOTFILES_DIR/pi/prompts/"*.md; do
-  [ -e "$f" ] || continue
-  ln -sf "$f" ~/.pi/agent/prompts/"$(basename "$f")"
-done
-for d in "$DOTFILES_DIR/pi/skills/"*/; do
-  [ -d "$d" ] || continue
-  [ ! -L "${d%/}" ] || continue
-  dest=~/.pi/agent/skills/"$(basename "$d")"
-  rm -rf "$dest"
-  ln -s "${d%/}" "$dest"
-done
-for f in "$DOTFILES_DIR/pi/themes/"*.json; do
-  [ -e "$f" ] || continue
-  ln -sf "$f" ~/.pi/agent/themes/"$(basename "$f")"
-done
-for f in "$DOTFILES_DIR/pi/bin/"*; do
-  [ -e "$f" ] || continue
-  chmod +x "$f"
-  ln -sf "$f" ~/.pi/agent/bin/"$(basename "$f")"
-done
+# Pi (github.com/gitpancake/pye)
+pyeInstaller="$HOME/.pye/install.sh"
+if [[ $EUID -eq 0 ]]; then
+  echo "  pye: skipped under sudo, so ~/.pi stays owned by you. Run rewire-symlinks.sh without sudo to refresh it."
+elif [[ -f "$pyeInstaller" ]]; then
+  bash "$pyeInstaller" \
+    || echo "  pye: INSTALL FAILED (see above). Fix it and re-run $pyeInstaller. The dotfiles install continues."
+else
+  echo "  pye: skipped. git clone git@github.com:gitpancake/pye.git ~/.pye && ~/.pye/install.sh"
+  for pyeLink in "$HOME/.pi/agent/settings.json" "$HOME/.pi/agent/AGENTS.md"; do
+    if [[ -L "$pyeLink" && ! -e "$pyeLink" ]]; then
+      echo "  pye: WARNING $pyeLink is a broken link. Pi has no working config until pye is installed."
+    fi
+  done
+fi
 
 # tmux
 mkdir -p ~/.tmux

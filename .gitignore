@@ -4,16 +4,9 @@
 # Anything still sitting in the old claude/ folder (a private skill) stays out.
 /claude/
 
-# Pi runtime state — auth, sessions, package caches, Paperclip company state.
-# Not the same as pi/ (no dot) which is intentionally tracked config.
+# Pi runtime state. The tracked Pi config lives in ~/.pye, not in this repo.
 .pi/
-pi/.env*
-pi/auth.json
-pi/sessions/
-pi/npm/
-pi/git/
-pi/paperclips/
-pi/bin/fd
+/pi/
 
 # Defense-in-depth: never track agent transcripts or session data.
 # Live transcripts live in ~/.claude/projects/ and ~/.pi/agent/sessions/
