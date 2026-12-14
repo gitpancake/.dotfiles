@@ -1,99 +1,71 @@
 #!/usr/bin/env python3
-"""cv-publish — render a tailored CV variant and export it as a PDF.
+"""cv-publish — render a CV or cover-letter markdown file to PDF through LaTeX.
 
-One Google Doc backs every variant, because a service account has no Drive
-storage and so cannot create files. A variant is therefore rendered into that
-doc, exported, and the master rendered back, leaving the doc canonical.
+Cover letters after a "# Cover letters" heading are dropped, so the PDF is the
+CV alone. The look lives in cv-template/preamble.tex.
 
-Cover letters are dropped before rendering, so the export is the CV alone and
-the page count is whatever the CV actually occupies - no PDF splitting.
-
-    cv-publish.py <variant.md> <output.pdf> [--keep-letters]
+    cv-publish.py <variant.md> <output.pdf> [--pages N]
 """
 
 from __future__ import annotations
 
-import importlib.util
-import os
-import re
+import argparse
+import shutil
 import subprocess
 import sys
 import tempfile
-import urllib.request
 from pathlib import Path
 
-HERE = Path(__file__).resolve().parent
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+
+from cv_latex import render_tex
+from cv_markdown import without_cover_letters
 
 
-def required_env(name: str) -> str:
-    value = os.environ.get(name)
-    if not value:
-        sys.exit(f"cv-publish: {name} is not set. Export it in ~/.zshenv.local.")
-    return value
+def require_binary(name: str, install: str) -> str:
+    path = shutil.which(name)
+    if not path:
+        sys.exit(f"cv-publish: {name} not found. Install it: {install}")
+    return path
 
 
-DOC_ID = required_env("CV_DOC_ID")
-MASTER = Path(required_env("CV_MASTER"))
-
-
-def load(name: str):
-    spec = importlib.util.spec_from_file_location(name.replace("-", "_"), HERE / f"{name}.py")
-    module = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(module)
-    return module
-
-
-gf = load("gdoc-fill")
-
-
-def render(markdown: Path) -> None:
-    for script in ("gdoc-render.py", "gdoc-cv-finish.py"):
+def compile_pdf(tex: str, destination: Path) -> None:
+    tectonic = require_binary("tectonic", "brew install tectonic")
+    with tempfile.TemporaryDirectory() as workdir:
+        source = Path(workdir) / "cv.tex"
+        source.write_text(tex)
         done = subprocess.run(
-            [sys.executable, str(HERE / script), DOC_ID, str(markdown)],
-            capture_output=True, text=True,
+            [tectonic, "--outdir", workdir, str(source)], capture_output=True, text=True
         )
         if done.returncode:
-            sys.exit(f"cv-publish: {script} failed on {markdown}\n{done.stderr.strip()}")
+            sys.exit(f"cv-publish: tectonic failed\n{done.stderr.strip()}")
+        destination.parent.mkdir(parents=True, exist_ok=True)
+        shutil.copyfile(Path(workdir) / "cv.pdf", destination)
 
 
-def export(destination: Path) -> int:
-    token = gf.access_token(None)
-    url = f"https://www.googleapis.com/drive/v3/files/{DOC_ID}/export?mimeType=application/pdf"
-    request = urllib.request.Request(url)
-    request.add_header("Authorization", f"Bearer {token}")
-    data = urllib.request.urlopen(request).read()
-    destination.parent.mkdir(parents=True, exist_ok=True)
-    destination.write_bytes(data)
-    return len(re.findall(rb"/Type\s*/Page[^s]", data))
+def page_count(pdf: Path) -> int:
+    pdfinfo = require_binary("pdfinfo", "brew install poppler")
+    report = subprocess.run([pdfinfo, str(pdf)], capture_output=True, text=True, check=True).stdout
+    for line in report.splitlines():
+        if line.startswith("Pages:"):
+            return int(line.split()[1])
+    sys.exit(f"cv-publish: pdfinfo reported no page count for {pdf}")
 
 
 def main() -> None:
-    args = [a for a in sys.argv[1:] if not a.startswith("--")]
-    if len(args) != 2:
-        sys.exit(__doc__)
-    variant, destination = Path(args[0]), Path(args[1])
-    if not variant.exists():
-        sys.exit(f"cv-publish: no such file: {variant}")
+    parser = argparse.ArgumentParser(prog="cv-publish", description=__doc__)
+    parser.add_argument("variant", type=Path)
+    parser.add_argument("output", type=Path)
+    parser.add_argument("--pages", type=int, help="exit 1 if the PDF has a different page count")
+    args = parser.parse_args()
+    if not args.variant.exists():
+        sys.exit(f"cv-publish: no such file: {args.variant}")
 
-    text = variant.read_text()
-    if "--keep-letters" not in sys.argv:
-        text = text.split("# Cover letters")[0].rstrip().rstrip("-").rstrip() + "\n"
-
-    handle, temporary = tempfile.mkstemp(suffix=".md")
-    try:
-        with os.fdopen(handle, "w") as scratch:
-            scratch.write(text)
-        render(Path(temporary))
-        pages = export(destination)
-    finally:
-        os.unlink(temporary)
-
-    print(f"{destination} — {pages} page(s)")
-    if MASTER.exists():
-        render(MASTER)
-        print(f"doc restored to {MASTER}")
-    else:
-        print(f"cv-publish: master not found at {MASTER}; doc still holds the variant", file=sys.stderr)
+    compile_pdf(render_tex(without_cover_letters(args.variant.read_text())), args.output)
+    pages = page_count(args.output)
+    print(f"{args.output} — {pages} page(s)")
+    if args.pages is not None and pages != args.pages:
+        sys.exit(1)
 
 
 if __name__ == "__main__":
