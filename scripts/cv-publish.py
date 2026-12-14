@@ -88,7 +88,7 @@ def watch(variant: Path, output: Path) -> None:
             started = time.monotonic()
             try:
                 pages = render(variant, output)
-            except (RenderError, OSError) as error:
+            except Exception as error:
                 print(f"cv-publish: {error}", flush=True)
             else:
                 seconds = time.monotonic() - started
