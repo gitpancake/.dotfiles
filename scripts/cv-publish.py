@@ -58,7 +58,7 @@ def page_count(pdf: Path) -> int:
     for line in report.splitlines():
         if line.startswith("Pages:"):
             return int(line.split()[1])
-    sys.exit(f"cv-publish: pdfinfo reported no page count for {pdf}")
+    raise RenderError(f"pdfinfo reported no page count for {pdf}")
 
 
 def render(variant: Path, output: Path) -> int:
@@ -66,23 +66,35 @@ def render(variant: Path, output: Path) -> int:
     return page_count(output)
 
 
+def open_in_viewer(pdf: Path) -> None:
+    opener = "open" if sys.platform == "darwin" else "xdg-open"
+    try:
+        subprocess.run([opener, str(pdf)])
+    except OSError:
+        print(f"cv-publish: {opener} not found, open {pdf} yourself", flush=True)
+
+
 def watch(variant: Path, output: Path) -> None:
     last_seen = None
     opened = False
     while True:
-        modified = variant.stat().st_mtime
+        try:
+            modified = variant.stat().st_mtime
+        except OSError:
+            time.sleep(POLL_SECONDS)
+            continue
         if last_seen is None or has_changed(last_seen, modified):
             last_seen = modified
             started = time.monotonic()
             try:
                 pages = render(variant, output)
-            except RenderError as error:
+            except (RenderError, OSError) as error:
                 print(f"cv-publish: {error}", flush=True)
             else:
                 seconds = time.monotonic() - started
                 print(f"{time.strftime('%H:%M:%S')}  {pages} page(s)  {seconds:.1f}s", flush=True)
                 if not opened:
-                    subprocess.run(["open", str(output)])
+                    open_in_viewer(output)
                     opened = True
         time.sleep(POLL_SECONDS)
 
@@ -97,6 +109,8 @@ def main() -> None:
     if not args.variant.exists():
         sys.exit(f"cv-publish: no such file: {args.variant}")
 
+    if args.watch and args.pages is not None:
+        parser.error("--pages cannot be used with --watch")
     if args.watch:
         try:
             watch(args.variant, args.output)
