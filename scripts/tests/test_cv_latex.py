@@ -1,4 +1,5 @@
 import shutil
+import re
 import subprocess
 import sys
 import tempfile
@@ -114,6 +115,32 @@ class CompileTests(unittest.TestCase):
             self.assertIn(literal, text)
         positions = [text.index(word) for word in ("Jane Example", "Experience", "Staff Engineer", "Education", "Skills")]
         self.assertEqual(positions, sorted(positions))
+
+    def line_of(self, text, needle):
+        return next(line for line in text.splitlines() if needle in line)
+
+    def test_roles_use_the_full_line_width(self):
+        done, out = self.publish("sample-cv.md")
+        self.assertEqual(done.returncode, 0, done.stderr)
+        text = self.text_of(out)
+        self.assertIn("Apr 2024", self.line_of(text, "Contractor"))
+        self.assertIn("Leeds", self.line_of(text, "Distributed Computing"))
+        self.assertIn("2018 – 2019", self.line_of(text, "Distributed Computing"))
+
+    def test_gap_under_a_heading_is_the_same_for_every_first_line(self):
+        done, out = self.publish("sample-cv.md")
+        self.assertEqual(done.returncode, 0, done.stderr)
+        html = subprocess.run(["pdftotext", "-bbox-layout", str(out), "-"], capture_output=True, text=True).stdout
+        lines = [
+            (float(m.group(2)), float(m.group(3)), " ".join(re.findall(r">([^<]+)</word>", m.group(4))))
+            for m in re.finditer(r'<line xMin="([\d.]+)" yMin="([\d.]+)" xMax="[\d.]+" yMax="([\d.]+)">(.*?)</line>', html, re.S)
+        ]
+        gaps = {}
+        for (_, heading_bottom, heading), (next_top, _, _) in zip(lines, lines[1:]):
+            if heading in ("Experience", "Talks", "Languages"):
+                gaps[heading] = next_top - heading_bottom
+        self.assertEqual(set(gaps), {"Experience", "Talks", "Languages"})
+        self.assertLess(max(gaps.values()) - min(gaps.values()), 0.5, gaps)
 
     def test_page_mismatch_exits_1_and_keeps_pdf(self):
         done, out = self.publish("sample-cv.md", "--pages", "2")
