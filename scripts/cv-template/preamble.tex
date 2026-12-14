@@ -1,0 +1,50 @@
+%-------------------------
+% Resume in LaTeX
+% Author : Sourabh Bajaj
+% License : MIT
+% Adapted from https://github.com/sb2nov/resume for Tectonic (XeTeX)
+%------------------------
+
+\documentclass[letterpaper,10pt]{article}
+
+\usepackage[letterpaper,margin=0.6in]{geometry}
+\usepackage{fontspec}
+\usepackage{titlesec}
+\usepackage[usenames,dvipsnames]{xcolor}
+\usepackage{tabularx}
+\usepackage[hidelinks]{hyperref}
+\usepackage[english]{babel}
+
+\pagestyle{empty}
+\urlstyle{same}
+\raggedbottom
+\raggedright
+\setlength{\parindent}{0pt}
+\setlength{\tabcolsep}{0in}
+
+\titleformat{\section}{
+  \vspace{-4pt}\scshape\raggedright\large
+}{}{0em}{}[\color{black}\titlerule \vspace{-5pt}]
+\titlespacing*{\section}{0pt}{8pt}{4pt}
+
+\newcommand{\cvname}[1]{{\centering\textbf{\fontsize{22}{26}\selectfont #1}\par}}
+\newcommand{\cvcontact}[1]{{\centering\small #1\par}\vspace{2pt}}
+\newcommand{\cvsection}[1]{\section{#1}}
+
+\newcommand{\cvrole}[2]{%
+  \if\relax\detokenize{#2}\relax
+    \par\vspace{3pt}\noindent #1\par
+  \else
+    \vspace{3pt}\noindent\begin{tabularx}{\textwidth}{@{}X>{\raggedleft\arraybackslash}p{0.3\textwidth}@{}}
+      #1 & #2 \\
+    \end{tabularx}\par
+  \fi
+}
+\newcommand{\cvdescriptor}[1]{\noindent\textit{\small #1}\par}
+\newcommand{\cvbullet}[1]{%
+  {\leftskip=1.2em\noindent\hskip-1.2em\makebox[1.2em][l]{\textbullet}#1\par}\vspace{1pt}}
+\newcommand{\cvlead}[2]{\noindent\textbf{#1}#2\par}
+\newcommand{\cvparagraph}[1]{\noindent #1\par\vspace{8pt}}
+\newcommand{\cvpagebreak}{\newpage}
+
+\begin{document}
