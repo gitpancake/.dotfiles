@@ -74,7 +74,17 @@ class LinkTests(unittest.TestCase):
         self.assertIn(r"\href{https://janeexample.dev}", tex)
 
 
+class ContactLinkTests(unittest.TestCase):
+    def test_dotted_tech_names_are_not_links(self):
+        out = body("# N\n\nRemote · Node.js · example.com/~jane\n")
+        self.assertNotIn("href{https://Node.js}", out)
+        self.assertIn(r"\href{https://example.com/\string~jane}", out)
+
+
 class LetterStrippingTests(unittest.TestCase):
+    def test_a_bullet_mentioning_the_phrase_is_kept(self):
+        self.assertIn("tail", without_cover_letters("- Wrote # Cover letters tooling\n- tail\n"))
+
     def test_cover_letters_are_dropped(self):
         text = (FIXTURES / "sample-cv.md").read_text()
         self.assertNotIn("Hiring Team", without_cover_letters(text))

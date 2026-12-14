@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import re
 
+COVER_LETTERS = re.compile(r"^#{1,2} Cover letters\s*$", re.MULTILINE)
 BOLD_LEAD = re.compile(r"^\*\*(.+?)\*\*(.*)$")
 
 
@@ -55,4 +56,4 @@ def parse(markdown: str) -> list[tuple[str, str, int, bool]]:
 
 
 def without_cover_letters(markdown: str) -> str:
-    return markdown.split("# Cover letters")[0].rstrip().rstrip("-").rstrip() + "\n"
+    return COVER_LETTERS.split(markdown)[0].rstrip().rstrip("-").rstrip() + "\n"

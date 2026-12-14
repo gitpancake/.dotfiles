@@ -24,7 +24,7 @@ def escape(text: str) -> str:
 
 LINK = re.compile(
     r"(?P<email>[\w.+-]+@[\w-]+(?:\.[\w-]+)+)"
-    r"|(?P<url>(?:https?://)?(?:www\.)?(?:[\w-]+\.)+[a-z]{2,}(?:/[^\s·|,]*)?)",
+    r"|(?P<url>(?:https?://)?(?:www\.)?(?:[\w-]+\.)+(?:com|dev|io|ai|co|uk|net|org|app|me|xyz|page|ca)\b(?:/[^\s·|,]*)?)",
     re.IGNORECASE,
 )
 YEAR = re.compile(r"\b\d{4}\b")
@@ -49,7 +49,7 @@ def linkify(text: str) -> str:
 
 
 def escape_url(address: str) -> str:
-    return address.replace("%", r"\%").replace("#", r"\#").replace("_", r"\_")
+    return address.replace("%", r"\%").replace("#", r"\#").replace("_", r"\_").replace("&", r"\&").replace("~", r"\string~")
 
 
 def role_cells(text: str, bold: int) -> tuple[str, str]:
