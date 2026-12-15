@@ -11,11 +11,23 @@ Platform and payments
 
 **Earlier** — Foo Co · Bar Ltd · Baz Inc
 
+**Contractor** — Big Co · Aug 2023 – Dec 2024 · part-time to Apr 2024
+
 ## Education
 
 **MSc Computer Science** — University of Nowhere · 2018 – 2019
 
+**MSc Computer Science, Cloud and Distributed Computing** — University of Leeds · 2018 – 2019
+
 **Skills:** Python, Go
+
+## Talks
+
+- Spoke at Conf on queues
+
+## Languages
+
+**Spoken:** English, French
 
 ---
 

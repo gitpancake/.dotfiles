@@ -24,27 +24,28 @@
 
 \titleformat{\section}{
   \vspace{-4pt}\scshape\raggedright\large
-}{}{0em}{}[\color{black}\titlerule \vspace{-5pt}]
+}{}{0em}{}[\color{black}\titlerule\global\cvunderheadingtrue]
 \titlespacing*{\section}{0pt}{8pt}{4pt}
 
+\newif\ifcvunderheading
+\newcommand{\cvblock}{\global\cvunderheadingfalse}
 \newcommand{\cvname}[1]{{\centering\textbf{\fontsize{22}{26}\selectfont #1}\par}}
 \newcommand{\cvcontact}[1]{{\centering\small #1\par}\vspace{2pt}}
 \newcommand{\cvsection}[1]{\section{#1}}
 
 \newcommand{\cvrole}[2]{%
+  \ifcvunderheading\else\vspace{3pt}\fi\cvblock
   \if\relax\detokenize{#2}\relax
-    \par\vspace{3pt}\noindent #1\par
+    \noindent #1\par
   \else
-    \vspace{3pt}\noindent\begin{tabularx}{\textwidth}{@{}X>{\raggedleft\arraybackslash}p{0.3\textwidth}@{}}
-      #1 & #2 \\
-    \end{tabularx}\par
+    {\rightskip=0pt\relax\noindent #1\hfill #2\par}%
   \fi
 }
-\newcommand{\cvdescriptor}[1]{\noindent\textit{\small #1}\par}
-\newcommand{\cvbullet}[1]{%
+\newcommand{\cvdescriptor}[1]{\cvblock\noindent\textit{\small #1}\par}
+\newcommand{\cvbullet}[1]{\cvblock%
   {\leftskip=1.2em\noindent\hskip-1.2em\makebox[1.2em][l]{\textbullet}#1\par}\vspace{1pt}}
-\newcommand{\cvlead}[2]{\noindent\textbf{#1}#2\par}
-\newcommand{\cvparagraph}[1]{\noindent #1\par\vspace{8pt}}
+\newcommand{\cvlead}[2]{\cvblock\noindent\textbf{#1}#2\par}
+\newcommand{\cvparagraph}[1]{\cvblock\noindent #1\par\vspace{8pt}}
 \newcommand{\cvpagebreak}{\newpage}
 
 \begin{document}
