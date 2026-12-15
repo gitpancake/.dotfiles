@@ -45,6 +45,10 @@ For lane semantics (state machine vocab, monitor pane contract), read wt-lanes' 
 - `zsh/*.zsh*`: `zsh -n <file>` to syntax-check after editing.
 - `tmux/tmux-status.sh`: keep fast — runs every 5s (`status-interval 5`).
 
+- The README opens with `docs/banner.svg`.
+- CI is `.github/workflows/ci.yml`: `zsh -n` on the three files under `zsh/`, on a macOS runner. It does not run `focus-guard/test/*.test.sh`: they expect `FG_*` overrides and `tick`/`block`/`unblock` subcommands that the tracked `focus-guard/focus-guard.sh` does not have.
+- No versions and no release job. `main` is the live setup.
+
 ## Color thresholds (shared)
 
 `tmux/tmux-status.sh` and claude-config's `statusline-command.sh` use the same severity scale so the desktop reads consistently:
