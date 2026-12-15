@@ -21,7 +21,7 @@ This file is the project memory layer for Claude — it captures the gotchas and
 - `~/.tmux.conf`, `~/.tmux/tmux-status.sh` → `tmux/` (lane-orchestration `~/.tmux/agent-board.sh` now owned by [wt-lanes](https://github.com/gitpancake/wt-lanes))
 - `~/.claude/*` and the Claude entries in `~/.local/bin` are **not** linked from this repo. They come from claude-config and wt-lanes (see below).
 - `~/.pi/agent/*` is **not** linked from this repo. It comes from `~/.pye` (private repo `gitpancake/pye`); `_link-dotfiles.sh` calls `~/.pye/install.sh` when the clone exists.
-- `~/.dotfiles/scripts/cv-publish.py` is called by absolute path from outside this repo. Do not move it. It renders through LaTeX: needs `tectonic` and `pdfinfo` (poppler) on PATH; the look lives in `scripts/cv-template/preamble.tex`.
+- The CV renderer (`cv-publish.py`, markdown to PDF through Tectonic) is **not** in this repo. It lives in the public [gitpancake/.latex-renderer](https://github.com/gitpancake/.latex-renderer): `git clone https://github.com/gitpancake/.latex-renderer ~/.latex-renderer`. Callers use `~/.latex-renderer/cv-publish.py`.
 - focus-guard plists are **LaunchDaemons** — `install-mac.sh`/`rewire-symlinks.sh` *copy* (not symlink) `focus-guard/local.focus-*.plist` → `/Library/LaunchDaemons/` (root) and `bootstrap` them; scripts copied to `/usr/local/bin`. Editing the repo files does **not** hot-update — re-run install or `sudo rewire-symlinks.sh`.
 
 `rewire-symlinks.sh` re-runs the symlinking pass alone. Use after adding a new file under a managed dir.
